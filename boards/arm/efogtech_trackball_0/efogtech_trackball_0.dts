@@ -10,7 +10,7 @@
 #include "behaviors_macros.dtsi"
 #include "pinctrl.dtsi"
 #include "pointer.dtsi"
-// #include "encoders.dtsi"
+#include "behaviors/follower.dtsi"
 #include "visuals.dtsi"
 
 / {
