@@ -22,7 +22,6 @@
 
 		default_layer {
 			display-name = "Default";
-			DECLARE_ENCODERS;
 			bindings = <
 			    // buttons
 			    &ltmkp LAYER_SNIPE ENTER  &ltmkp LAYER_SCROLL ESC
@@ -38,7 +37,6 @@
 
 		layer1 {
 			display-name = "Extras";
-			DECLARE_ENCODERS;
 			bindings = <
 			    &bst_copy      &bst_paste
 			    &bst_cut       &bst_undo
@@ -52,7 +50,6 @@
 
 		layer2 {
 			display-name = "Device";
-			DECLARE_ENCODERS;
 			bindings = <
 			    &mui_or_dgl          &bt BT_CLR
 			    &bst_tog ZBS_TOG     &bt BT_NXT
@@ -66,7 +63,6 @@
 
 		layer3 {
 			display-name = "Scroll";
-			DECLARE_ENCODERS;
 			bindings = <
 			    &trans              &trans
 			    &trans              &scrlsens P2SM_INC 1
@@ -80,7 +76,6 @@
 
 		layer4 {
 			display-name = "Snipe";
-			DECLARE_ENCODERS;
 			bindings = <
 			    &trans           &soft_off
 			    &trans           &trans
@@ -94,7 +89,6 @@
 
 		layer5 {
 			display-name = "User";
-			DECLARE_ENCODERS;
 			bindings = <
 				&trans        &trans
 				&trans        &trans

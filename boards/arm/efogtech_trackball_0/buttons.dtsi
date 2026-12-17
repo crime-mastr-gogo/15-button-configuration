@@ -13,7 +13,13 @@
             , <4 0 &gpio0 8 0>
             , <5 0 &gpio0 7 0>
             , <6 0 &gpio0 5 0>
-            , <7 0 &gpio0 4 0>;
+            , <7 0 &gpio0 4 0>
+
+// Four new switches
+            , <8 0 &gpio0 17 0>
+            , <9 0 &gpio1 8 0>
+            , <10 0 &gpio0 16 0>
+            , <11 0 &gpio1 9 0>;
     };
 
     kscan0: kscan {
@@ -27,6 +33,12 @@
         , <&btns 6 (GPIO_ACTIVE_LOW)>
         , <&btns 4 (GPIO_ACTIVE_LOW)>
         , <&btns 5 (GPIO_ACTIVE_LOW)>
+
+// Four new switches
+        , <&btns 8 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
+        , <&btns 9 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
+        , <&btns 10 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
+        , <&btns 11 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
         ;
     };
 
@@ -76,7 +88,7 @@
 
         layout1: layout1 {
             physical-layout = <&physical_layout0>;
-            positions = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>;
+            positions = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>, <8>, <9>, <10>, <11>;
         };
     };
 };

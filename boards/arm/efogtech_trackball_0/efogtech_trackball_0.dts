@@ -10,7 +10,7 @@
 #include "behaviors_macros.dtsi"
 #include "pinctrl.dtsi"
 #include "pointer.dtsi"
-#include "encoders.dtsi"
+// #include "encoders.dtsi"
 #include "visuals.dtsi"
 
 / {
@@ -65,10 +65,12 @@
 };
 
 &gpio0 {
+    sense-edge-mask = <0x0C2301B2>;
 	status = "okay";
 };
 
 &gpio1 {
+    sense-edge-mask = <0x00000300>;
 	status = "okay";
 };
 
