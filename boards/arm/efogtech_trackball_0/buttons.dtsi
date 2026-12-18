@@ -17,8 +17,8 @@
 
 // Four new switches
             , <8 0 &gpio0 17 0>
-            , <9 0 &gpio1 8 0>
-            , <10 0 &gpio0 16 0>
+            , <9 0 &gpio0 16 0>
+            , <10 0 &gpio1 8 0>
             , <11 0 &gpio1 9 0>;
     };
 
@@ -74,11 +74,11 @@
         , <&key_physical_attrs 200   150   275   700   0    8    8  >
         , <&key_physical_attrs 200   150   525   700   0    8    8  >
 
-        , <&key_physical_attrs 35    100   15    750   0    8    8  >
-        , <&key_physical_attrs 35    100   950   750   0    8    8  >
-
-        , <&key_physical_attrs 100   35    65    850   0    8    8  >
-        , <&key_physical_attrs 100   35    835   850   0    8    8  >
+        // Four new buttons in bottom row
+        , <&key_physical_attrs 175   150   75    900   0    8    8  >
+        , <&key_physical_attrs 175   150   300   900   0    8    8  >
+        , <&key_physical_attrs 175   150   525   900   0    8    8  >
+        , <&key_physical_attrs 175   150   750   900   0    8    8  >
         ;
     };
 

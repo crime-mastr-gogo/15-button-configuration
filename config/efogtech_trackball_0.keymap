@@ -29,9 +29,9 @@
 			    &mkp LCLK                 &mkp RCLK
 			    &ltm LAYER_EXTRAS MB4     &ltm LAYER_DEVICE MB5
 
-			    // rotary encoders
-			    &kp C_VOL_UP              &kp LC(TAB)
-			    &kp C_VOL_DN              &kp LC(LS(TAB))
+			    // Four new physical switches
+			    &kp A    &kp B
+			    &kp C    &kp D
 		    >;
 		};
 
@@ -43,8 +43,8 @@
 			    &bst_undo      &bst_copy
 			    &trans         &bst_paste
 
-			    &kp C_VOL_UP   &kp LC(TAB)
-			    &kp C_VOL_DN   &kp LC(LS(TAB))
+			    &kp C_VOL_UP    &kp C_VOL_DN
+			    &kp LC(TAB)    &kp LC(LS(TAB))
 	   		>;
 		};
 
@@ -56,8 +56,8 @@
 			    &af_toggle AF_TOG    &bt BT_PRV
 			    &studio_unlock       &trans
 
-			    &kp C_VOL_UP         &kp LC(TAB)
-			    &kp C_VOL_DN         &kp LC(LS(TAB))
+			    &kp C_VOL_UP    &kp C_VOL_DN
+			    &kp LC(TAB)    &kp LC(LS(TAB))
 		   	>;
 		};
 
@@ -69,8 +69,8 @@
 			    &rrl 1              &scrlsens P2SM_DEC 1
 			    &sens P2SM_DEC 1    &sens P2SM_INC 1
 
-			    &sens P2SM_DEC 1    &scrlsens P2SM_INC 1
-			    &sens P2SM_INC 1    &scrlsens P2SM_DEC 1
+			    &sens P2SM_DEC 1    &sens P2SM_INC 1
+			    &scrlsens P2SM_INC 1    &scrlsens P2SM_DEC 1
 		  	>;
 		};
 
@@ -95,8 +95,8 @@
 				&trans        &trans
 				&trans        &trans
 
-				&kp C_VOL_UP  &kp LC(TAB)
-				&kp C_VOL_DN  &kp LC(LS(TAB))
+				&kp C_VOL_UP    &kp C_VOL_DN
+				&kp LC(TAB)    &kp LC(LS(TAB))
 		    >;
 		};
 	};
