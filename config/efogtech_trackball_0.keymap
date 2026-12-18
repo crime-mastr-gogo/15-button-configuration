@@ -32,6 +32,7 @@
 			    // Four new physical switches
 			    &kp A    &kp B
 			    &kp C    &kp D
+                            &kp E    &kp F    &kp G
 		    >;
 		};
 
@@ -45,6 +46,7 @@
 
 			    &kp C_VOL_UP    &kp C_VOL_DN
 			    &kp LC(TAB)    &kp LC(LS(TAB))
+                            &trans   &trans   &trans
 	   		>;
 		};
 
@@ -58,6 +60,7 @@
 
 			    &kp C_VOL_UP    &kp C_VOL_DN
 			    &kp LC(TAB)    &kp LC(LS(TAB))
+                            &trans   &trans   &trans
 		   	>;
 		};
 
@@ -71,6 +74,7 @@
 
 			    &sens P2SM_DEC 1    &sens P2SM_INC 1
 			    &scrlsens P2SM_INC 1    &scrlsens P2SM_DEC 1
+                            &trans   &trans   &trans
 		  	>;
 		};
 
@@ -84,6 +88,7 @@
 
 			    &kp LEFT         &kp RIGHT
 			    &kp RIGHT        &kp LEFT
+                            &trans   &trans   &trans
 	   		>;
 		};
 
@@ -97,6 +102,7 @@
 
 				&kp C_VOL_UP    &kp C_VOL_DN
 				&kp LC(TAB)    &kp LC(LS(TAB))
+                            &trans   &trans   &trans
 		    >;
 		};
 	};

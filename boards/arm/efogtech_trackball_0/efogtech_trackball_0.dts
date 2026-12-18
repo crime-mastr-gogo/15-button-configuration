@@ -65,7 +65,7 @@
 };
 
 &gpio0 {
-    sense-edge-mask = <0x0C2301B2>;
+    sense-edge-mask = <0x0C3389B2>;
 	status = "okay";
 };
 

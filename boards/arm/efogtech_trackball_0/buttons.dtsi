@@ -19,7 +19,12 @@
             , <8 0 &gpio0 17 0>
             , <9 0 &gpio0 16 0>
             , <10 0 &gpio1 8 0>
-            , <11 0 &gpio1 9 0>;
+            , <11 0 &gpio1 9 0>
+
+            // Three additional IO switches
+            , <12 0 &gpio0 11 0>
+            , <13 0 &gpio0 15 0>
+            , <14 0 &gpio0 20 0>;
     };
 
     kscan0: kscan {
@@ -39,12 +44,17 @@
         , <&btns 9 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
         , <&btns 10 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
         , <&btns 11 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
+
+        // Three additional IO switches
+        , <&btns 12 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
+        , <&btns 13 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
+        , <&btns 14 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>
         ;
     };
 
     default_transform: keymap_transform_0 {
         compatible = "zmk,matrix-transform";
-        rows = <12>;
+        rows = <15>;
         columns = <1>;
         map =
             <
@@ -54,6 +64,8 @@
                 RC(6, 0)  RC(7, 0)
                 RC(8, 0)  RC(9, 0)
                 RC(10, 0) RC(11, 0)
+                RC(12, 0) RC(13, 0)
+                RC(14, 0)
             >;
     };
 
@@ -74,11 +86,14 @@
         , <&key_physical_attrs 200   150   275   700   0    8    8  >
         , <&key_physical_attrs 200   150   525   700   0    8    8  >
 
-        // Four new buttons in bottom row
-        , <&key_physical_attrs 175   150   75    900   0    8    8  >
-        , <&key_physical_attrs 175   150   300   900   0    8    8  >
-        , <&key_physical_attrs 175   150   525   900   0    8    8  >
-        , <&key_physical_attrs 175   150   750   900   0    8    8  >
+        // Seven buttons in bottom row
+        , <&key_physical_attrs 100   150   75    900   0    8    8  >
+        , <&key_physical_attrs 100   150   200   900   0    8    8  >
+        , <&key_physical_attrs 100   150   325   900   0    8    8  >
+        , <&key_physical_attrs 100   150   450   900   0    8    8  >
+        , <&key_physical_attrs 100   150   575   900   0    8    8  >
+        , <&key_physical_attrs 100   150   700   900   0    8    8  >
+        , <&key_physical_attrs 100   150   825   900   0    8    8  >
         ;
     };
 
@@ -88,7 +103,7 @@
 
         layout1: layout1 {
             physical-layout = <&physical_layout0>;
-            positions = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>, <8>, <9>, <10>, <11>;
+            positions = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>, <8>, <9>, <10>, <11>, <12>, <13>, <14>;
         };
     };
 };
