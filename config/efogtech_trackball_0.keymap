@@ -18,6 +18,11 @@
 
 / {
         behaviors {
+                scroll_mode: scroll_mode {
+                        compatible = "zmk,behavior-scroll-mode";
+                        #binding-cells = <0>;
+                        display-name = "Scroll Resolution Toggle";
+                };
                 text_macro: text_macro {
                         compatible = "zmk,behavior-macro";
                         #binding-cells = <0>;
@@ -76,7 +81,7 @@
 
 			    // Four new physical switches
 			    &drag_lock    &text_hold 0 0
-			    &kp C    &kp D
+			    &scroll_mode    &kp D
                             &kp E    &kp F    &kp G
 		    >;
 		};
