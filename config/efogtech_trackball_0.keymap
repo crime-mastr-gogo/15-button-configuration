@@ -18,6 +18,44 @@
 
 / {
         behaviors {
+                text_macro: text_macro {
+                        compatible = "zmk,behavior-macro";
+                        #binding-cells = <0>;
+                        display-name = "Custom Text Macro";
+                        wait-ms = <30>;
+                        tap-ms = <30>;
+
+                        bindings = <
+                            &macro_tap
+                            &kp DOT
+                            &kp L
+                            &kp COMMA
+                            &kp K
+                            &kp M
+                            &kp J
+                            &kp N
+                            &kp H
+                            &kp LS(DOT)
+                            &kp LS(L)
+                            &kp LS(COMMA)
+                            &kp LS(K)
+                            &kp LS(M)
+                            &kp LS(J)
+                            &kp LS(N)
+                            &kp LS(H)
+                            &kp ENTER
+                        >;
+                };
+
+                text_hold: text_hold {
+                        compatible = "zmk,behavior-hold-tap";
+                        #binding-cells = <2>;
+                        display-name = "Text Macro (1s Hold)";
+                        flavor = "tap-preferred";
+                        tapping-term-ms = <1000>;
+                        quick-tap-ms = <0>;
+                        bindings = <&text_macro>, <&none>;
+                };
                 drag_lock: drag_lock {
                         compatible = "zmk,behavior-drag-lock";
                         #binding-cells = <0>;
@@ -37,7 +75,7 @@
 			    &ltm LAYER_EXTRAS MB4     &ltm LAYER_DEVICE MB5
 
 			    // Four new physical switches
-			    &drag_lock    &kp B
+			    &drag_lock    &text_hold 0 0
 			    &kp C    &kp D
                             &kp E    &kp F    &kp G
 		    >;
