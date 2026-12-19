@@ -7,9 +7,18 @@
 #define LAYER_SCROLL       3
 #define LAYER_SNIPE        4
 #define LAYER_USER         5
+#define LAYER_FEEDBACK     6
 #endif
 
 / {
+        vibration_gate: vibration_gate {
+                compatible = "zmk,vibration-gate";
+                gpio-controller;
+                #gpio-cells = <2>;
+                ngpios = <1>;
+                motor-gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+        };
+
 	epwr: ext_pwr {
 		compatible = "zmk,ext-power-generic";
 		control-gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>, <&gpio1 3 GPIO_ACTIVE_HIGH>;
@@ -18,7 +27,7 @@
 
 	feedback_common: feedback_common {
 		compatible = "zmk,feedback-common";
-		feedback-gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+		feedback-gpios = <&vibration_gate 0 GPIO_ACTIVE_HIGH>;
 		feedback-extra-gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
 	};
 
@@ -30,7 +39,7 @@
 		error-slots-reverse;
 
 		feedback-enabled;
-		feedback-gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+		feedback-gpios = <&vibration_gate 0 GPIO_ACTIVE_HIGH>;
 		feedback-delay = <5>;
 		ext-power = <&epwr>;
 
@@ -80,7 +89,14 @@
 			persistent;
 		};
 
-		idle {
+                layer_feedback_control {
+                    event-type = "layer";
+                    layer-index = <LAYER_FEEDBACK>;
+                    colors = [00 00 00];
+                    persistent;
+                };
+
+                idle {
 			label = "Idle";
 			event-type = "idle";
 			colors = [00 00 00];

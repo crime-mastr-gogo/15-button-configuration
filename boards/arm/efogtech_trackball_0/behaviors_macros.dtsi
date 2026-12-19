@@ -158,9 +158,8 @@
 			display-name = "Hold/tap (layer/keyboard key)";
 			#binding-cells = <2>;
 			flavor = "tap-preferred";
-			tapping-term-ms = <200>;
+			tapping-term-ms = <500>;
 			bindings = <&mo>, <&kp>;
-			hold-while-undecided;
 		};
 
 		sens: p2sm_sensitivity {

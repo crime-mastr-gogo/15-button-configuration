@@ -24,7 +24,7 @@
 	sensor1-pos = [31 4B 2D];  // X Y Z
 	sensor2-pos = [C1 3C 2D];
 
-	feedback-gpios = <&gpio0 24 GPIO_ACTIVE_HIGH>;
+	feedback-gpios = <&vibration_gate 0 GPIO_ACTIVE_HIGH>;
 	feedback-extra-gpios = <&gpio1 0 GPIO_ACTIVE_HIGH>;
 	twist-feedback-delay = <5>;
 };

@@ -1,0 +1,14 @@
+description: Virtual GPIO for vibration control
+compatible: "zmk,vibration-gate"
+include: [gpio-controller.yaml, base.yaml]
+
+properties:
+  motor-gpios:
+    type: phandle-array
+    required: true
+  "#gpio-cells":
+    const: 2
+
+gpio-cells:
+  - pin
+  - flags
