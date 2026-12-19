@@ -73,7 +73,7 @@
 			layer-index = <LAYER_SCROLL>;
 			colors = [ff 00 00];
                         animation = "rainbow";
-                        rainbow-duration-ms = <3000>;
+                        rainbow-duration-ms = <1000>;
 			persistent;
 		};
 
@@ -82,7 +82,7 @@
 			layer-index = <LAYER_SNIPE>;
 			colors = [ff 00 00];
                         animation = "rainbow";
-                        rainbow-duration-ms = <3000>;
+                        rainbow-duration-ms = <1000>;
 			persistent;
 		};
 
