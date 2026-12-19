@@ -19,6 +19,34 @@
 
 / {
         behaviors {
+
+                pointer_level_up: pointer_level_up {
+                    compatible = "zmk,behavior-sensitivity-levels";
+                    #binding-cells = <0>;
+                    display-name = "Increase Pointer Level";
+                    action = <0>;
+                };
+
+                pointer_level_down: pointer_level_down {
+                    compatible = "zmk,behavior-sensitivity-levels";
+                    #binding-cells = <0>;
+                    display-name = "Decrease Pointer Level";
+                    action = <1>;
+                };
+
+                twist_level_up: twist_level_up {
+                    compatible = "zmk,behavior-sensitivity-levels";
+                    #binding-cells = <0>;
+                    display-name = "Increase Twist Scroll Level";
+                    action = <2>;
+                };
+
+                twist_level_down: twist_level_down {
+                    compatible = "zmk,behavior-sensitivity-levels";
+                    #binding-cells = <0>;
+                    display-name = "Decrease Twist Scroll Level";
+                    action = <3>;
+                };
                 led_toggle: led_toggle {
                         compatible = "zmk,behavior-led-toggle";
                         #binding-cells = <0>;
@@ -95,10 +123,10 @@
                 };
 
                 reset_sensitivity_action: reset_sensitivity_action {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-sensitivity-levels";
                     #binding-cells = <0>;
-                    display-name = "Reset Pointer and Twist Sensitivity (Reserved)";
-                    bindings = <&none>;
+                    display-name = "Reset Pointer and Twist Sensitivity";
+                    action = <4>;
                 };
 
                 reset_sensitivity_hold: reset_sensitivity_hold {
@@ -218,10 +246,10 @@
                         &trans    &trans
                         &trans    &trans
                         &trans    &trans
-                        &none    &scrlsens P2SM_INC 1
-                        &scrlsens P2SM_DEC 1    &bt BT_NXT
-                        &bt BT_PRV    &sens P2SM_INC 1
-                        &sens P2SM_DEC 1
+                        &none    &twist_level_up
+                        &twist_level_down    &bt BT_NXT
+                        &bt BT_PRV    &pointer_level_up
+                        &pointer_level_down
                     >;
                 };
 
