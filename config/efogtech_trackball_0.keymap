@@ -17,6 +17,13 @@
 #endif
 
 / {
+        behaviors {
+                drag_lock: drag_lock {
+                        compatible = "zmk,behavior-drag-lock";
+                        #binding-cells = <0>;
+                        display-name = "Drag Lock";
+                };
+        };
 	keymap {
 		compatible = "zmk,keymap";
 
@@ -30,7 +37,7 @@
 			    &ltm LAYER_EXTRAS MB4     &ltm LAYER_DEVICE MB5
 
 			    // Four new physical switches
-			    &kp A    &kp B
+			    &drag_lock    &kp B
 			    &kp C    &kp D
                             &kp E    &kp F    &kp G
 		    >;
