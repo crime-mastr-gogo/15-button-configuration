@@ -1,0 +1,114 @@
+diff --git a/dts/bindings/zmk,adaptive-feedback.yaml b/dts/bindings/zmk,adaptive-feedback.yaml
+index 7aff767..e5ff119 100644
+--- a/dts/bindings/zmk,adaptive-feedback.yaml
++++ b/dts/bindings/zmk,adaptive-feedback.yaml
+@@ -113,6 +113,7 @@ child-binding:
+         - "blink"
+         - "breathe"
+         - "flash"
++        - "rainbow"
+ 
+     blink-on-ms:
+       type: int
+@@ -191,3 +192,8 @@ child-binding:
+       description: >
+         Duration of a single breathe cycle in milliseconds.
+         Only used when animation is "breathe".
++
++    rainbow-duration-ms:
++      type: int
++      default: 3000
++      description: Duration of one complete rainbow cycle in milliseconds.
+diff --git a/include/zmk_adaptive_feedback/adaptive_feedback.h b/include/zmk_adaptive_feedback/adaptive_feedback.h
+index 893b3e7..dce22e2 100644
+--- a/include/zmk_adaptive_feedback/adaptive_feedback.h
++++ b/include/zmk_adaptive_feedback/adaptive_feedback.h
+@@ -14,12 +14,14 @@
+     _(SOLID,   "solid",   0) \
+     _(BLINK,   "blink",   1) \
+     _(BREATHE, "breathe", 2) \
+-    _(FLASH,   "flash",   3)
++    _(FLASH,   "flash",   3) \
++    _(RAINBOW, "rainbow", 4)
+ 
+ #define ZAF_ANIM_SOLID   0
+ #define ZAF_ANIM_BLINK   1
+ #define ZAF_ANIM_BREATHE 2
+ #define ZAF_ANIM_FLASH   3
++#define ZAF_ANIM_RAINBOW 4
+ 
+ #define _ZAF_ANIM_CHECK(tok, str, val) \
+     _Static_assert(ZAF_ANIM_##tok == (val), \
+diff --git a/src/adaptive_feedback.c b/src/adaptive_feedback.c
+index 022b2bd..b711d56 100644
+--- a/src/adaptive_feedback.c
++++ b/src/adaptive_feedback.c
+@@ -168,6 +168,8 @@ struct __attribute__((__packed__)) zaf_dt_child {
+     .anim.flash.ease_in_fn  = DT_ENUM_IDX_OR(c, flash_ease_in_fn, 0), \
+     .anim.flash.ease_out_ms = DT_PROP_OR(c, flash_ease_out_ms, 0),  \
+     .anim.flash.ease_out_fn = DT_ENUM_IDX_OR(c, flash_ease_out_fn, 0),
++#define _ZAF_ANIM_INIT_4(c) \
++    .anim.breathe_duration_ms = DT_PROP_OR(c, rainbow_duration_ms, 3000),
+ #define _ZAF_CHILD_ANIM_INIT_EXPAND(idx, c) _ZAF_ANIM_INIT_##idx(c)
+ #define _ZAF_CHILD_ANIM_INIT_(idx, c) _ZAF_CHILD_ANIM_INIT_EXPAND(idx, c)
+ #define _ZAF_CHILD_ANIM_INIT(c) _ZAF_CHILD_ANIM_INIT_(DT_ENUM_IDX_OR(c, animation, 0), c)
+@@ -329,7 +331,7 @@ _Static_assert((0 ZAF_EASE_TABLE(_ZAF_EASE_COUNT)) == 14,
+ #undef _ZAF_EASE_COUNT
+ 
+ #define _ZAF_ANIM_COUNT(tok, str, val) +1
+-_Static_assert((0 ZAF_ANIM_TABLE(_ZAF_ANIM_COUNT)) == 4,
++_Static_assert((0 ZAF_ANIM_TABLE(_ZAF_ANIM_COUNT)) == 5,
+     "ZAF_ANIM_TABLE changed — update animation dispatch in adaptive_feedback.c");
+ #undef _ZAF_ANIM_COUNT
+ 
+@@ -567,6 +569,42 @@ static void zaf_render_section(const struct zaf_event_info *cfg,
+         break;
+     }
+ 
++
++    case ZAF_ANIM_RAINBOW: {
++        const uint32_t duration =
++            cfg->breathe_duration_ms > 0
++            ? cfg->breathe_duration_ms : 3000U;
++
++        const uint32_t phase =
++            ((k_uptime_get_32() % duration) * 1536U)
++            / duration;
++
++        const uint8_t rising = phase & 0xffU;
++        const uint8_t falling = 255U - rising;
++
++        switch (phase >> 8) {
++        case 0:
++            out = (struct zaf_rgb){255, rising, 0};
++            break;
++        case 1:
++            out = (struct zaf_rgb){falling, 255, 0};
++            break;
++        case 2:
++            out = (struct zaf_rgb){0, 255, rising};
++            break;
++        case 3:
++            out = (struct zaf_rgb){0, falling, 255};
++            break;
++        case 4:
++            out = (struct zaf_rgb){rising, 0, 255};
++            break;
++        default:
++            out = (struct zaf_rgb){255, 0, falling};
++            break;
++        }
++        break;
++    }
++
+     case ZAF_ANIM_FLASH: {
+         uint16_t ei_ticks, eo_ticks;
+         uint8_t ei_fn, eo_fn;
+@@ -982,6 +1020,7 @@ static void zaf_dt_child_to_event_info(const struct zaf_dt_child *c, struct zaf_
+         out->flash_ease_out_ms = c->anim.flash.ease_out_ms;
+         out->flash_ease_out_fn = c->anim.flash.ease_out_fn;
+         break;
++    case ZAF_ANIM_RAINBOW:
+     case ZAF_ANIM_BREATHE:
+         out->breathe_duration_ms = c->anim.breathe_duration_ms;
+         break;
