@@ -71,7 +71,9 @@
 		layer_scroll {
 			event-type = "layer";
 			layer-index = <LAYER_SCROLL>;
-			colors = [00 00 00];
+			colors = [ff 00 00];
+                        animation = "rainbow";
+                        rainbow-duration-ms = <3000>;
 			persistent;
 		};
 
@@ -79,6 +81,8 @@
 			event-type = "layer";
 			layer-index = <LAYER_SNIPE>;
 			colors = [ff 00 00];
+                        animation = "rainbow";
+                        rainbow-duration-ms = <3000>;
 			persistent;
 		};
 

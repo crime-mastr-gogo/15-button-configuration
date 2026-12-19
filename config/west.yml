@@ -23,8 +23,8 @@ manifest:
       remote: efogdev
       revision: "e3b649f"
     - name: zmk-adaptive-feedback
-      remote: efogdev
-      revision: "c90c877"
+      url: https://github.com/crime-mastr-gogo/zmk-adaptive-feedback
+      revision: "387804a4b6ff1b1ab921bf1b48b78f023bb20169"
     - name: zmk-behavior-follower
       remote: efogdev
       revision: "c27fe57"
