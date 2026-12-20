@@ -160,63 +160,57 @@
 		};
 
 		evt_ble_1 {
-			label = "Bluetooth device";
-			event-type = "ble-profile";
-			colors = [00 40 ff];
-			animation = "flash";
-			flash-duration-ms = <350>;
-			flash-ease-in-ms = <100>;
-			flash-ease-out-ms = <100>;
-			feedback-pattern = <65>;
-			ble-profile-index = <0>;
+		    label = "Bluetooth 1";
+		    event-type = "ble-profile";
+		    colors = [00 66 ff];
+		    animation = "solid";
+		    feedback-pattern = <65>;
+		    ble-profile-index = <0>;
 		};
 
 		evt_ble_2 {
-			label = "Bluetooth device";
-			event-type = "ble-profile";
-			colors = [00 40 ff];
-			animation = "flash";
-			flash-duration-ms = <350>;
-			flash-ease-in-ms = <100>;
-			flash-ease-out-ms = <100>;
-			feedback-pattern = <65>;
-			ble-profile-index = <1>;
+		    label = "Bluetooth 2";
+		    event-type = "ble-profile";
+		    colors = [00 ff 00];
+		    animation = "solid";
+		    feedback-pattern = <65>;
+		    ble-profile-index = <1>;
 		};
 
 		evt_ble_3 {
-			label = "Bluetooth device";
-			event-type = "ble-profile";
-			colors = [00 40 ff];
-			animation = "flash";
-			flash-duration-ms = <350>;
-			flash-ease-in-ms = <100>;
-			flash-ease-out-ms = <100>;
-			feedback-pattern = <65>;
-			ble-profile-index = <2>;
+		    label = "Bluetooth 3";
+		    event-type = "ble-profile";
+		    colors = [ff 99 00];
+		    animation = "solid";
+		    feedback-pattern = <65>;
+		    ble-profile-index = <2>;
 		};
 
 		evt_ble_4 {
-			label = "Bluetooth device";
-			event-type = "ble-profile";
-			colors = [00 40 ff];
-			animation = "flash";
-			flash-duration-ms = <350>;
-			flash-ease-in-ms = <100>;
-			flash-ease-out-ms = <100>;
-			feedback-pattern = <65>;
-			ble-profile-index = <3>;
+		    label = "Bluetooth 4";
+		    event-type = "ble-profile";
+		    colors = [ff 00 ff];
+		    animation = "solid";
+		    feedback-pattern = <65>;
+		    ble-profile-index = <3>;
 		};
 
 		evt_ble_5 {
-			label = "Bluetooth device";
-			event-type = "ble-profile";
-			colors = [00 40 ff];
-			animation = "flash";
-			flash-duration-ms = <350>;
-			flash-ease-in-ms = <100>;
-			flash-ease-out-ms = <100>;
-			feedback-pattern = <65>;
-			ble-profile-index = <4>;
+		    label = "Bluetooth 5";
+		    event-type = "ble-profile";
+		    colors = [ff ff ff];
+		    animation = "solid";
+		    feedback-pattern = <65>;
+		    ble-profile-index = <4>;
+		};
+
+		evt_ble_dongle {
+		    label = "USB dongle";
+		    event-type = "ble-profile";
+		    colors = [ff 00 00];
+		    animation = "rainbow";
+		    rainbow-duration-ms = <1000>;
+		    ble-profile-index = <5>;
 		};
 
 		evt_no_ep {

@@ -9,3 +9,4 @@ target_link_options(zephyr_interface INTERFACE "-Wl,--wrap=zmk_hid_mouse_scroll_
 zephyr_library_sources(behavior_vibration_toggle.c)
 zephyr_library_sources(behavior_led_toggle.c)
 zephyr_library_sources(behavior_sensitivity_levels.c)
+zephyr_library_sources(behavior_status_report.c)

@@ -1,0 +1,9 @@
+description: Trackball LED status report
+compatible: "zmk,behavior-status-report"
+include: zero_param.yaml
+
+properties:
+  action:
+    type: int
+    required: true
+    enum: [0, 1, 2, 3, 4]

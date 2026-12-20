@@ -140,38 +140,38 @@
                 };
 
                 report_twist: report_twist {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-status-report";
                     #binding-cells = <0>;
                     display-name = "Report Twist Sensitivity";
-                    bindings = <&none>;
+                    action = <0>;
                 };
 
                 report_bt: report_bt {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-status-report";
                     #binding-cells = <0>;
                     display-name = "Report Bluetooth Profile";
-                    bindings = <&none>;
+                    action = <1>;
                 };
 
                 report_pointer: report_pointer {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-status-report";
                     #binding-cells = <0>;
                     display-name = "Report Pointer Sensitivity";
-                    bindings = <&none>;
+                    action = <2>;
                 };
 
                 report_scroll_mode: report_scroll_mode {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-status-report";
                     #binding-cells = <0>;
                     display-name = "Report Scroll Resolution Mode";
-                    bindings = <&none>;
+                    action = <3>;
                 };
 
                 report_battery: report_battery {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-status-report";
                     #binding-cells = <0>;
                     display-name = "Report Battery Percentage";
-                    bindings = <&none>;
+                    action = <4>;
                 };
                 scroll_mode: scroll_mode {
                         compatible = "zmk,behavior-scroll-mode";

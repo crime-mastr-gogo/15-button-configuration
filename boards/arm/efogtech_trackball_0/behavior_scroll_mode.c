@@ -14,11 +14,16 @@
 #include <zmk/behavior.h>
 #include <zmk/endpoints.h>
 #include <zmk/pointing/resolution_multipliers.h>
+#include "trackball_status_report.h"
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
 /* Standard scrolling is the first-time default. */
 static atomic_t high_res = ATOMIC_INIT(0);
+
+bool trackball_scroll_is_high_res(void) {
+    return atomic_get(&high_res) != 0;
+}
 
 struct scroll_remainder {
     int32_t x;
@@ -79,6 +84,8 @@ static int scroll_mode_pressed(
     }
 
     atomic_set(&high_res, next);
+
+    (void)trackball_report_scroll_mode(next != 0);
 
     LOG_INF("Scroll mode: %s",
             next ? "High resolution" : "Standard");
