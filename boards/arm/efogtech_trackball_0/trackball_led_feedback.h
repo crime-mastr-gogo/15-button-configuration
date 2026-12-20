@@ -22,5 +22,7 @@ int trackball_led_pulses(
     uint16_t on_ms,
     uint16_t off_ms,
     enum zaf_report_fade fade,
-    bool exclusive
+    bool exclusive,
+    uint8_t vibration_count,
+    uint16_t vibration_ms
 );

@@ -90,7 +90,7 @@ static int led_toggle_pressed(
         /* Fade progressively from current brightness to zero. */
         duration = trackball_led_pulses(
             colors, 4, 200, 50,
-            ZAF_REPORT_FADE_OUT, true
+            ZAF_REPORT_FADE_OUT, true, 0, 0
         );
 
     } else {
@@ -127,7 +127,7 @@ static int led_toggle_pressed(
         /* Fade progressively from zero to remembered brightness. */
         duration = trackball_led_pulses(
             colors, 4, 200, 50,
-            ZAF_REPORT_FADE_IN, true
+            ZAF_REPORT_FADE_IN, true, 0, 0
         );
     }
 

@@ -137,7 +137,7 @@ static void report_sensitivity_change(uint8_t action) {
 
         (void)trackball_led_pulses(
             colors, 4, 200, 150,
-            ZAF_REPORT_FADE_NONE, false
+            ZAF_REPORT_FADE_NONE, false, 4, 150
         );
     } else {
         const enum trackball_led_color colors[] = {
@@ -146,7 +146,7 @@ static void report_sensitivity_change(uint8_t action) {
 
         (void)trackball_led_pulses(
             colors, 1, 200, 0,
-            ZAF_REPORT_FADE_NONE, false
+            ZAF_REPORT_FADE_NONE, false, 1, 80
         );
     }
 }

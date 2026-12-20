@@ -43,10 +43,18 @@ static int drag_lock_pressed(
         {.color = {255, 153, 0}, .duration_ms = 100},
     };
 
-    (void)zaf_report_sequence(
+    static const uint16_t vibration[] = {100, 100, 100};
+
+    ret = zaf_report_sequence(
         steps, next_state ? 1 : 3,
         ZAF_REPORT_FADE_NONE, false
     );
+
+    if (ret >= 0) {
+        (void)zaf_feedback_play(
+            vibration, next_state ? 1 : 3, false
+        );
+    }
 
     return ZMK_BEHAVIOR_OPAQUE;
 }

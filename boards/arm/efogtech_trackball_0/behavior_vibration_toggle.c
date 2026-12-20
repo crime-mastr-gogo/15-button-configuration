@@ -5,6 +5,8 @@
 #include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
+#include <zmk_adaptive_feedback/adaptive_feedback.h>
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 
@@ -114,22 +116,114 @@ DEVICE_DT_DEFINE(
     POST_KERNEL, CONFIG_GPIO_INIT_PRIORITY, &gate_api
 );
 
-static int vibration_pressed(
-    struct zmk_behavior_binding *binding,
-    struct zmk_behavior_binding_event event) {
+static atomic_t vibration_transition_pending = ATOMIC_INIT(0);
+static bool turn_off_after_transition;
 
+static int gate_set_enabled(bool value) {
     k_spinlock_key_t key = k_spin_lock(&gate_lock);
 
     int ret = gpio_pin_set_dt(&motor, 0);
 
     if (ret == 0) {
-        enabled = !enabled;
+        enabled = value;
         requested = false;
     }
 
     k_spin_unlock(&gate_lock, key);
 
-    return ret < 0 ? ret : ZMK_BEHAVIOR_OPAQUE;
+    return ret;
+}
+
+static void vibration_transition_finish(void) {
+    if (turn_off_after_transition) {
+        if (gate_set_enabled(false) == 0) {
+            zaf_feedback_set_enabled(false);
+        }
+    }
+
+    atomic_clear(&vibration_transition_pending);
+}
+
+static void vibration_transition_complete(struct k_work *work) {
+    if (zaf_feedback_protected_active()) {
+        k_work_reschedule(
+            k_work_delayable_from_work(work), K_MSEC(10)
+        );
+        return;
+    }
+
+    vibration_transition_finish();
+}
+
+K_WORK_DELAYABLE_DEFINE(
+    vibration_transition_work,
+    vibration_transition_complete
+);
+
+static int vibration_pressed(
+    struct zmk_behavior_binding *binding,
+    struct zmk_behavior_binding_event event) {
+
+    if (zaf_feedback_protected_active() ||
+        !atomic_cas(&vibration_transition_pending, 0, 1)) {
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
+    static const uint16_t ascending[] = {
+        100, 100, 200, 100, 300, 100, 400
+    };
+
+    static const uint16_t descending[] = {
+        400, 100, 300, 100, 200, 100, 100
+    };
+
+    const bool turning_on = !enabled;
+
+    turn_off_after_transition = !turning_on;
+
+    if (turning_on) {
+        int ret = gate_set_enabled(true);
+
+        if (ret < 0) {
+            atomic_clear(&vibration_transition_pending);
+            return ret;
+        }
+
+        zaf_feedback_set_enabled(true);
+    }
+
+    int duration = zaf_feedback_play(
+        turning_on ? ascending : descending,
+        7,
+        true
+    );
+
+    if (duration < 0) {
+        if (turning_on) {
+            zaf_feedback_set_enabled(false);
+            (void)gate_set_enabled(false);
+        }
+
+        atomic_clear(&vibration_transition_pending);
+        return duration;
+    }
+
+    if (duration == 0) {
+        vibration_transition_finish();
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
+    int ret = k_work_reschedule(
+        &vibration_transition_work,
+        K_MSEC(duration)
+    );
+
+    if (ret < 0) {
+        atomic_clear(&vibration_transition_pending);
+        return ret;
+    }
+
+    return ZMK_BEHAVIOR_OPAQUE;
 }
 
 static int vibration_released(

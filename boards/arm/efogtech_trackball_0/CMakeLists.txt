@@ -12,3 +12,15 @@ zephyr_library_sources(behavior_sensitivity_levels.c)
 zephyr_library_sources(behavior_status_report.c)
 zephyr_library_sources(trackball_led_feedback.c)
 zephyr_library_sources(behavior_device_confirmation.c)
+
+# Size-optimise custom controls and feedback only.
+set_property(SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_drag_lock.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_led_toggle.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_vibration_toggle.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_sensitivity_levels.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_status_report.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_device_confirmation.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/trackball_led_feedback.c"
+    APPEND PROPERTY COMPILE_OPTIONS -Os
+)

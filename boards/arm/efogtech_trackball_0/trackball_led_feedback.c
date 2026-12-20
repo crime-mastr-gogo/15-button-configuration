@@ -1,4 +1,5 @@
 #include <errno.h>
+#include <zephyr/sys/util.h>
 #include "trackball_led_feedback.h"
 
 static const struct zaf_rgb palette[] = {
@@ -18,9 +19,15 @@ int trackball_led_pulses(
     uint16_t on_ms,
     uint16_t off_ms,
     enum zaf_report_fade fade,
-    bool exclusive
+    bool exclusive,
+    uint8_t vibration_count,
+    uint16_t vibration_ms
 ) {
-    if (!colors || count == 0 || count > 8 || on_ms == 0) {
+    if (!colors || count == 0 || count > 8 || on_ms == 0 ||
+        vibration_count > count ||
+        (vibration_count > 0 && vibration_ms == 0) ||
+        (vibration_count > 1 &&
+         vibration_ms > (uint32_t)on_ms + off_ms)) {
         return -EINVAL;
     }
 
@@ -45,7 +52,29 @@ int trackball_led_pulses(
         }
     }
 
-    return zaf_report_sequence(
+    int led_duration = zaf_report_sequence(
         steps, n, fade, exclusive
     );
+
+    if (led_duration < 0 || vibration_count == 0) {
+        return led_duration;
+    }
+
+    uint16_t pattern[15];
+    uint8_t p = 0;
+
+    for (uint8_t i = 0; i < vibration_count; i++) {
+        pattern[p++] = vibration_ms;
+
+        if (i + 1U < vibration_count) {
+            pattern[p++] = on_ms + off_ms - vibration_ms;
+        }
+    }
+
+    int vibration_duration =
+        zaf_feedback_play(pattern, p, exclusive);
+
+    return vibration_duration < 0
+        ? vibration_duration
+        : MAX(led_duration, vibration_duration);
 }

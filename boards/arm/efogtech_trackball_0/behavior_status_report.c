@@ -39,14 +39,23 @@ static int report_count(struct zaf_rgb color,
                         uint8_t long_count,
                         uint8_t short_count) {
     struct zaf_report_step steps[MAX_INTERVALS];
+    uint16_t vibration[MAX_INTERVALS];
+
     uint8_t count = 0;
+    uint8_t vibration_count = 0;
 
     uint8_t total = long_count + short_count;
 
     /* Battery percentage rounded to zero. */
     if (total == 0) {
         const uint16_t empty[] = {1000};
-        return zaf_report_start(red, false, empty, 1);
+        const uint16_t empty_vibration[] = {400};
+
+        int ret = zaf_report_start(red, false, empty, 1);
+
+        return ret < 0
+            ? ret
+            : zaf_feedback_play(empty_vibration, 1, false);
     }
 
     if ((2U * total - 1U) > MAX_INTERVALS) {
@@ -54,27 +63,47 @@ static int report_count(struct zaf_rgb color,
     }
 
     for (uint8_t i = 0; i < total; i++) {
+        const bool is_long = i < long_count;
+
+        const uint16_t led_ms =
+            is_long ? LONG_PULSE_MS : SHORT_PULSE_MS;
+
+        const uint16_t vibration_ms =
+            is_long ? 250 : 100;
+
         steps[count++] = (struct zaf_report_step){
-            .color = i < long_count
+            .color = is_long
                 ? color
                 : (struct zaf_rgb){255, 255, 255},
-            .duration_ms =
-                i < long_count ? LONG_PULSE_MS : SHORT_PULSE_MS,
+            .duration_ms = led_ms,
         };
 
+        vibration[vibration_count++] = vibration_ms;
+
         if (i + 1U < total) {
+            const uint16_t gap_ms =
+                (i + 1U == long_count && short_count > 0)
+                    ? GROUP_GAP_MS : PULSE_GAP_MS;
+
             steps[count++] = (struct zaf_report_step){
                 .color = {0, 0, 0},
-                .duration_ms =
-                    (i + 1U == long_count && short_count > 0)
-                    ? GROUP_GAP_MS : PULSE_GAP_MS,
+                .duration_ms = gap_ms,
             };
+
+            vibration[vibration_count++] =
+                led_ms + gap_ms - vibration_ms;
         }
     }
 
-    return zaf_report_sequence(
+    int ret = zaf_report_sequence(
         steps, count, ZAF_REPORT_FADE_NONE, false
     );
+
+    return ret < 0
+        ? ret
+        : zaf_feedback_play(
+            vibration, vibration_count, false
+        );
 }
 
 static int report_level(struct zaf_rgb color, uint8_t level) {
@@ -106,12 +135,24 @@ int trackball_report_scroll_mode(bool high_res) {
         250, 250
     };
 
-    return zaf_report_start(
+    static const uint16_t vibration[] = {
+        150, 350, 150, 350, 150
+    };
+
+    int ret = zaf_report_start(
         high_res ? blue : green,
         false,
         intervals,
         6
     );
+
+    if (ret < 0) {
+        return ret;
+    }
+
+    ret = zaf_feedback_play(vibration, 5, false);
+
+    return ret < 0 ? ret : 0;
 }
 
 static int status_report_pressed(
@@ -157,7 +198,7 @@ static int status_report_pressed(
 
         ret = trackball_led_pulses(
             colors, 3, 200, 150,
-            ZAF_REPORT_FADE_NONE, false
+            ZAF_REPORT_FADE_NONE, false, 3, 80
         );
         break;
     }

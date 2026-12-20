@@ -27,6 +27,13 @@ static uint8_t pending_action;
 static int pending_profile;
 
 static void run_confirmed_action(struct k_work *work) {
+    if (zaf_feedback_protected_active()) {
+        k_work_reschedule(
+            k_work_delayable_from_work(work), K_MSEC(10)
+        );
+        return;
+    }
+
     switch (pending_action) {
     case 0:
         zmk_pm_soft_off();
@@ -63,7 +70,8 @@ static int device_confirmation_pressed(
 
     const struct device_confirmation_config *cfg = dev->config;
 
-    if (!atomic_cas(&action_pending, 0, 1)) {
+    if (zaf_feedback_protected_active() ||
+        !atomic_cas(&action_pending, 0, 1)) {
         return ZMK_BEHAVIOR_OPAQUE;
     }
 
@@ -83,7 +91,7 @@ static int device_confirmation_pressed(
 
         duration = trackball_led_pulses(
             colors, 3, 200, 150,
-            ZAF_REPORT_FADE_NONE, true
+            ZAF_REPORT_FADE_NONE, true, 3, 250
         );
         break;
     }
@@ -98,7 +106,7 @@ static int device_confirmation_pressed(
 
         duration = trackball_led_pulses(
             colors, 4, 200, 150,
-            ZAF_REPORT_FADE_NONE, true
+            ZAF_REPORT_FADE_NONE, true, 3, 250
         );
         break;
     }
@@ -112,7 +120,7 @@ static int device_confirmation_pressed(
 
         duration = trackball_led_pulses(
             colors, 3, 200, 150,
-            ZAF_REPORT_FADE_NONE, true
+            ZAF_REPORT_FADE_NONE, true, 3, 150
         );
         break;
     }
