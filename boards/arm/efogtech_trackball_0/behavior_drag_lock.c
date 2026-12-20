@@ -37,13 +37,14 @@ static int drag_lock_pressed(
 
     data->active = next_state;
 
-    const enum trackball_led_color color =
-        next_state ? TRACKBALL_LED_GREEN : TRACKBALL_LED_RED;
+    static const struct zaf_report_step steps[] = {
+        {.color = {255, 153, 0}, .duration_ms = 100},
+        {.color = {0, 0, 0}, .duration_ms = 100},
+        {.color = {255, 153, 0}, .duration_ms = 100},
+    };
 
-    const enum trackball_led_color colors[] = {color, color};
-
-    (void)trackball_led_pulses(
-        colors, 2, 200, 150,
+    (void)zaf_report_sequence(
+        steps, next_state ? 1 : 3,
         ZAF_REPORT_FADE_NONE, false
     );
 
