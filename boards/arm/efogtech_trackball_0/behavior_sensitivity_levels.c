@@ -1,4 +1,5 @@
 #define DT_DRV_COMPAT zmk_behavior_sensitivity_levels
+#include "trackball_led_feedback.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -125,6 +126,31 @@ struct sensitivity_action_config {
     uint8_t action;
 };
 
+static void report_sensitivity_change(uint8_t action) {
+    if (action == 4) {
+        const enum trackball_led_color colors[] = {
+            TRACKBALL_LED_BLUE,
+            TRACKBALL_LED_GREEN,
+            TRACKBALL_LED_BLUE,
+            TRACKBALL_LED_GREEN
+        };
+
+        (void)trackball_led_pulses(
+            colors, 4, 200, 150,
+            ZAF_REPORT_FADE_NONE, false
+        );
+    } else {
+        const enum trackball_led_color colors[] = {
+            action < 2 ? TRACKBALL_LED_BLUE : TRACKBALL_LED_GREEN
+        };
+
+        (void)trackball_led_pulses(
+            colors, 1, 200, 0,
+            ZAF_REPORT_FADE_NONE, false
+        );
+    }
+}
+
 static int sensitivity_pressed(
     struct zmk_behavior_binding *binding,
     struct zmk_behavior_binding_event event) {
@@ -177,6 +203,7 @@ static int sensitivity_pressed(
 
         if (cfg->action == 4) {
             apply_levels();
+            report_sensitivity_change(4);
         }
 
         return ZMK_BEHAVIOR_OPAQUE;
@@ -194,6 +221,8 @@ static int sensitivity_pressed(
         fbc_trigger(65);
     }
 #endif
+
+    report_sensitivity_change(cfg->action);
 
     return ZMK_BEHAVIOR_OPAQUE;
 }

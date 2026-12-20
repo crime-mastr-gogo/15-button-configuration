@@ -5,6 +5,7 @@
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 #include <dt-bindings/zmk/pointing.h>
+#include "trackball_led_feedback.h"
 
 struct drag_lock_data {
     bool active;
@@ -35,6 +36,16 @@ static int drag_lock_pressed(
     }
 
     data->active = next_state;
+
+    const enum trackball_led_color color =
+        next_state ? TRACKBALL_LED_GREEN : TRACKBALL_LED_RED;
+
+    const enum trackball_led_color colors[] = {color, color};
+
+    (void)trackball_led_pulses(
+        colors, 2, 200, 150,
+        ZAF_REPORT_FADE_NONE, false
+    );
 
     return ZMK_BEHAVIOR_OPAQUE;
 }

@@ -79,17 +79,24 @@
                 };
 
                 clear_all_bt_action: clear_all_bt_action {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-device-confirmation";
                     #binding-cells = <0>;
                     display-name = "Clear All Bluetooth Profiles";
-                    bindings = <&bt BT_CLR_ALL>;
+                    action = <1>;
                 };
 
                 clear_current_bt_action: clear_current_bt_action {
-                    compatible = "zmk,behavior-macro";
+                    compatible = "zmk,behavior-device-confirmation";
                     #binding-cells = <0>;
                     display-name = "Clear Current Bluetooth Profile";
-                    bindings = <&bt BT_CLR>;
+                    action = <2>;
+                };
+
+                power_off_action: power_off_action {
+                    compatible = "zmk,behavior-device-confirmation";
+                    #binding-cells = <0>;
+                    display-name = "Power Off with LED Confirmation";
+                    action = <0>;
                 };
 
                 power_off_hold: power_off_hold {
@@ -99,7 +106,7 @@
                     flavor = "tap-preferred";
                     tapping-term-ms = <2000>;
                     quick-tap-ms = <0>;
-                    bindings = <&soft_off>, <&none>;
+                    bindings = <&power_off_action>, <&none>;
                 };
 
                 clear_all_bt_hold: clear_all_bt_hold {
@@ -137,6 +144,13 @@
                     tapping-term-ms = <2000>;
                     quick-tap-ms = <0>;
                     bindings = <&reset_sensitivity_action>, <&none>;
+                };
+
+                macro_led_report: macro_led_report {
+                    compatible = "zmk,behavior-status-report";
+                    #binding-cells = <0>;
+                    display-name = "Custom Macro LED Confirmation";
+                    action = <5>;
                 };
 
                 report_twist: report_twist {
@@ -187,6 +201,7 @@
 
                         bindings = <
                             &macro_tap
+                            &macro_led_report
                             &kp DOT
                             &kp L
                             &kp COMMA

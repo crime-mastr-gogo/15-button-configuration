@@ -1,0 +1,168 @@
+#define DT_DRV_COMPAT zmk_behavior_device_confirmation
+
+#include <stdint.h>
+#include <errno.h>
+
+#include <zephyr/device.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/atomic.h>
+#include <zephyr/logging/log.h>
+
+#include <drivers/behavior.h>
+#include <zmk/behavior.h>
+#include <zmk/ble.h>
+#include <zmk/pm.h>
+
+#include "trackball_led_feedback.h"
+
+LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+
+struct device_confirmation_config {
+    uint8_t action;
+};
+
+static atomic_t action_pending = ATOMIC_INIT(0);
+
+static uint8_t pending_action;
+static int pending_profile;
+
+static void run_confirmed_action(struct k_work *work) {
+    switch (pending_action) {
+    case 0:
+        zmk_pm_soft_off();
+        break;
+
+    case 1:
+        zmk_ble_clear_all_bonds();
+        break;
+
+    case 2:
+        /* Never accidentally clear a different selected profile. */
+        if (zmk_ble_active_profile_index() == pending_profile) {
+            zmk_ble_clear_bonds();
+        } else {
+            LOG_WRN("Profile changed during confirmation; clear cancelled");
+        }
+        break;
+    }
+
+    atomic_clear(&action_pending);
+}
+
+K_WORK_DELAYABLE_DEFINE(
+    device_confirmation_work,
+    run_confirmed_action
+);
+
+static int device_confirmation_pressed(
+    struct zmk_behavior_binding *binding,
+    struct zmk_behavior_binding_event event) {
+
+    const struct device *dev =
+        zmk_behavior_get_binding(binding->behavior_dev);
+
+    const struct device_confirmation_config *cfg = dev->config;
+
+    if (!atomic_cas(&action_pending, 0, 1)) {
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
+    pending_action = cfg->action;
+    pending_profile = zmk_ble_active_profile_index();
+
+    int duration;
+
+    switch (cfg->action) {
+
+    case 0: {
+        const enum trackball_led_color colors[] = {
+            TRACKBALL_LED_RED,
+            TRACKBALL_LED_RED,
+            TRACKBALL_LED_RED
+        };
+
+        duration = trackball_led_pulses(
+            colors, 3, 200, 150,
+            ZAF_REPORT_FADE_NONE, true
+        );
+        break;
+    }
+
+    case 1: {
+        const enum trackball_led_color colors[] = {
+            TRACKBALL_LED_YELLOW,
+            TRACKBALL_LED_RED,
+            TRACKBALL_LED_YELLOW,
+            TRACKBALL_LED_RED
+        };
+
+        duration = trackball_led_pulses(
+            colors, 4, 200, 150,
+            ZAF_REPORT_FADE_NONE, true
+        );
+        break;
+    }
+
+    case 2: {
+        const enum trackball_led_color colors[] = {
+            TRACKBALL_LED_MAGENTA,
+            TRACKBALL_LED_MAGENTA,
+            TRACKBALL_LED_MAGENTA
+        };
+
+        duration = trackball_led_pulses(
+            colors, 3, 200, 150,
+            ZAF_REPORT_FADE_NONE, true
+        );
+        break;
+    }
+
+    default:
+        atomic_clear(&action_pending);
+        return -EINVAL;
+    }
+
+    if (duration < 0) {
+        atomic_clear(&action_pending);
+        return duration;
+    }
+
+    /* A zero duration means LED feedback has been disabled. */
+    int ret = k_work_reschedule(
+        &device_confirmation_work,
+        K_MSEC(duration)
+    );
+
+    if (ret < 0) {
+        atomic_clear(&action_pending);
+        return ret;
+    }
+
+    return ZMK_BEHAVIOR_OPAQUE;
+}
+
+static int device_confirmation_released(
+    struct zmk_behavior_binding *binding,
+    struct zmk_behavior_binding_event event) {
+
+    return ZMK_BEHAVIOR_OPAQUE;
+}
+
+static const struct behavior_driver_api device_confirmation_api = {
+    .binding_pressed = device_confirmation_pressed,
+    .binding_released = device_confirmation_released,
+
+#if IS_ENABLED(CONFIG_ZMK_BEHAVIOR_METADATA)
+    .get_parameter_metadata = zmk_behavior_get_empty_param_metadata,
+#endif
+};
+
+#define DEVICE_CONFIRMATION_INST(n) \
+    static const struct device_confirmation_config config_##n = { \
+        .action = DT_INST_PROP(n, action), \
+    }; \
+    BEHAVIOR_DT_INST_DEFINE(n, NULL, NULL, NULL, &config_##n, \
+        POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, \
+        &device_confirmation_api);
+
+DT_INST_FOREACH_STATUS_OKAY(DEVICE_CONFIRMATION_INST)

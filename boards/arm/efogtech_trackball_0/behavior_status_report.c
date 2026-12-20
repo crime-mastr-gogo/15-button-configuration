@@ -12,6 +12,7 @@
 #include <zmk_adaptive_feedback/adaptive_feedback.h>
 
 #include "trackball_status_report.h"
+#include "trackball_led_feedback.h"
 
 extern uint8_t trackball_get_pointer_level(void);
 extern uint8_t trackball_get_twist_level(void);
@@ -37,7 +38,7 @@ struct status_report_config {
 static int report_count(struct zaf_rgb color,
                         uint8_t long_count,
                         uint8_t short_count) {
-    uint16_t intervals[MAX_INTERVALS];
+    struct zaf_report_step steps[MAX_INTERVALS];
     uint8_t count = 0;
 
     uint8_t total = long_count + short_count;
@@ -53,17 +54,27 @@ static int report_count(struct zaf_rgb color,
     }
 
     for (uint8_t i = 0; i < total; i++) {
-        intervals[count++] =
-            i < long_count ? LONG_PULSE_MS : SHORT_PULSE_MS;
+        steps[count++] = (struct zaf_report_step){
+            .color = i < long_count
+                ? color
+                : (struct zaf_rgb){255, 255, 255},
+            .duration_ms =
+                i < long_count ? LONG_PULSE_MS : SHORT_PULSE_MS,
+        };
 
         if (i + 1U < total) {
-            intervals[count++] =
-                (i + 1U == long_count && short_count > 0)
-                ? GROUP_GAP_MS : PULSE_GAP_MS;
+            steps[count++] = (struct zaf_report_step){
+                .color = {0, 0, 0},
+                .duration_ms =
+                    (i + 1U == long_count && short_count > 0)
+                    ? GROUP_GAP_MS : PULSE_GAP_MS,
+            };
         }
     }
 
-    return zaf_report_start(color, false, intervals, count);
+    return zaf_report_sequence(
+        steps, count, ZAF_REPORT_FADE_NONE, false
+    );
 }
 
 static int report_level(struct zaf_rgb color, uint8_t level) {
@@ -136,6 +147,20 @@ static int status_report_pressed(
     case 4:
         ret = report_battery();
         break;
+
+    case 5: {
+        const enum trackball_led_color colors[] = {
+            TRACKBALL_LED_MAGENTA,
+            TRACKBALL_LED_MAGENTA,
+            TRACKBALL_LED_MAGENTA
+        };
+
+        ret = trackball_led_pulses(
+            colors, 3, 200, 150,
+            ZAF_REPORT_FADE_NONE, false
+        );
+        break;
+    }
 
     default:
         return -EINVAL;
