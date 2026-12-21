@@ -11,8 +11,8 @@ manifest:
       remote: efogdev
       revision: "b5de934"
     - name: zmk-pointer-2s-mixer
-      remote: efogdev
-      revision: "21e94d2"
+      url: https://github.com/crime-mastr-gogo/zmk-pointer-2s-mixer
+      revision: "6e5d092a363a5b017989db3c133a341d7ab09d6a"
     - name: zmk-axis-clamper
       remote: efogdev
       revision: "637719f"

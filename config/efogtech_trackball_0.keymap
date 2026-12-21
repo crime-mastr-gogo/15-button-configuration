@@ -17,6 +17,10 @@
 #define LAYER_FEEDBACK     6
 #endif
 
+&zip_2s_mixer {
+    drag-scroll-layer = <LAYER_SCROLL>;
+};
+
 / {
         behaviors {
 
