@@ -29,3 +29,26 @@ set_property(SOURCE
     APPEND PROPERTY COMPILE_OPTIONS -Os
 )
 zephyr_library_sources(behavior_caps_macro.c)
+
+# Additional cold-path size optimisation
+set_property(SOURCE
+    "${CMAKE_CURRENT_SOURCE_DIR}/efogtech_trackball_0.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/behavior_caps_macro.c"
+    APPEND PROPERTY COMPILE_OPTIONS -Os
+)
+
+# Optimise acceleration-curve configuration commands,
+# but not the acceleration calculations themselves.
+get_filename_component(
+    trackball_accel_shell
+    "${ZEPHYR_BASE}/../zmk-acceleration-curves/src/shell/accel_curve_shell.c"
+    ABSOLUTE
+)
+
+if(TARGET app AND EXISTS "${trackball_accel_shell}")
+    set_property(
+        SOURCE "${trackball_accel_shell}"
+        TARGET_DIRECTORY app
+        APPEND PROPERTY COMPILE_OPTIONS -Os
+    )
+endif()

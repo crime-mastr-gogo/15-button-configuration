@@ -262,7 +262,6 @@ static int cmd_restore(const struct shell *sh, const size_t argc, char **argv) {
     }
 
     const char *line = argv[1];
-    static char hexdata[BACKUP_CHUNK_SIZE * 2 + 1] = { 0 };
     char *colon = strchr(line, ':');
     char *hash = strchr(line, '#');
 
@@ -275,9 +274,15 @@ static int cmd_restore(const struct shell *sh, const size_t argc, char **argv) {
     *colon = '\0';
     *hash = '\0';
     const uint32_t offset = strtoul(line, NULL, 16);
-    strncpy(hexdata, colon + 1, sizeof(hexdata) - 1);
+    const char *hexdata = colon + 1;
+    const size_t hex_len = (size_t)(hash - hexdata);
 
-    hexdata[sizeof(hexdata) - 1] = '\0';
+    if (hex_len == 0 || hex_len % 2 != 0 ||
+        hex_len > BACKUP_CHUNK_SIZE * 2) {
+        shprint(sh, "Invalid hex data length");
+        log_restore_error();
+        return -EINVAL;
+    }
     const uint32_t crc_val = strtoul(hash + 1, NULL, 16);
 
     if (offset != restore_state->current_offset + restore_state->buffer_len) {
@@ -288,12 +293,7 @@ static int cmd_restore(const struct shell *sh, const size_t argc, char **argv) {
     }
 
     static uint8_t chunk[BACKUP_CHUNK_SIZE] = { 0 };
-    const size_t chunk_len = strlen(hexdata) / 2;
-    if (chunk_len > BACKUP_CHUNK_SIZE) {
-        shprint(sh, "Chunk too large");
-        log_restore_error();
-        return -EINVAL;
-    }
+    const size_t chunk_len = hex_len / 2;
 
     for (size_t i = 0; i < chunk_len; i++) {
         const char hi = hexdata[i * 2];
@@ -353,16 +353,11 @@ static const struct device *uart = DEVICE_DT_GET(DT_NODELABEL(uart0));
 static int16_t settings_log_source_id = -1;
 static uint32_t settings_log_saved_level;
 static bool rgb_supported = false;
-static bool rgb_override = false;
 
 static int rgb_settings_set(const char *name, size_t len, const settings_read_cb read_cb, void *cb_arg) {
     if (strcmp(name, "override") == 0) {
-        bool val;
-        const int rc = read_cb(cb_arg, &val, sizeof(val));
-        if (rc >= 0) {
-            rgb_override = val;
-        }
-        return rc;
+        /* Accept older saved configurations. */
+        return 0;
     }
     return -ENOENT;
 }
@@ -386,9 +381,7 @@ static int cmd_check_rgb(const struct shell *sh, const size_t argc, char **argv)
     if (argc == 1) {
         shprint(sh, "RGB support: %s", rgb_supported ? "yes" : "no");
     } else {
-        rgb_override = true;
         rgb_supported = true;
-        settings_save_one("board/rgb/override", &rgb_override, sizeof(rgb_override));
         shprint(sh, "RGB support overridden.");
     }
 
