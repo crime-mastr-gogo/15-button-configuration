@@ -1,6 +1,10 @@
 #define DT_DRV_COMPAT zmk_behavior_vibration_toggle
 
 #include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <zephyr/settings/settings.h>
+#include <zephyr/logging/log.h>
 #include <errno.h>
 #include <zephyr/device.h>
 #include <zephyr/drivers/gpio.h>
@@ -9,6 +13,10 @@
 #include <zmk_adaptive_feedback/adaptive_feedback.h>
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
+
+LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
+
+#define VIBRATION_SETTINGS_KEY "trackball_vibration/enabled"
 
 #define GATE_NODE DT_NODELABEL(vibration_gate)
 
@@ -134,12 +142,95 @@ static int gate_set_enabled(bool value) {
     return ret;
 }
 
+
+/* Default to enabled until a stored preference is loaded. */
+static uint8_t saved_vibration_enabled = 1;
+
+static int vibration_settings_set(
+    const char *name,
+    size_t len,
+    settings_read_cb read_cb,
+    void *cb_arg) {
+
+    uint8_t value;
+
+    if (strcmp(name, "enabled") != 0) {
+        return -ENOENT;
+    }
+
+    if (len != sizeof(value)) {
+        return -EINVAL;
+    }
+
+    int ret = read_cb(cb_arg, &value, sizeof(value));
+
+    if (ret < 0) {
+        return ret;
+    }
+
+    if (ret != sizeof(value) || value > 1) {
+        return -EINVAL;
+    }
+
+    saved_vibration_enabled = value;
+
+    return 0;
+}
+
+static int vibration_settings_commit(void) {
+    bool restore_enabled = saved_vibration_enabled != 0;
+
+    int ret = gate_set_enabled(restore_enabled);
+
+    if (ret < 0) {
+        return ret;
+    }
+
+    zaf_feedback_set_enabled(restore_enabled);
+
+    return 0;
+}
+
+SETTINGS_STATIC_HANDLER_DEFINE(
+    trackball_vibration,
+    "trackball_vibration",
+    NULL,
+    vibration_settings_set,
+    vibration_settings_commit,
+    NULL
+);
+
+static void save_vibration_preference(void) {
+    uint8_t value = enabled ? 1 : 0;
+
+    /* Do not save if the preference has not changed. */
+    if (value == saved_vibration_enabled) {
+        return;
+    }
+
+    int ret = settings_save_one(
+        VIBRATION_SETTINGS_KEY,
+        &value,
+        sizeof(value)
+    );
+
+    if (ret < 0) {
+        LOG_ERR("Vibration preference save failed: %d", ret);
+        return;
+    }
+
+    saved_vibration_enabled = value;
+}
+
 static void vibration_transition_finish(void) {
     if (turn_off_after_transition) {
         if (gate_set_enabled(false) == 0) {
             zaf_feedback_set_enabled(false);
         }
     }
+
+    /* Store the final preference after confirmation. */
+    save_vibration_preference();
 
     atomic_clear(&vibration_transition_pending);
 }

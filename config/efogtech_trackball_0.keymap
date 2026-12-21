@@ -15,6 +15,8 @@
 #define LAYER_SNIPE        4
 #define LAYER_USER         5
 #define LAYER_FEEDBACK     6
+#define LAYER_RATE_SETTINGS 7
+#define LAYER_DRAG_SETTINGS 8
 #endif
 
 &zip_2s_mixer {
@@ -22,7 +24,48 @@
 };
 
 / {
+        zip_drag_sensitivity: zip_drag_sensitivity {
+            compatible = "zmk,input-processor-drag-sensitivity";
+            #input-processor-cells = <0>;
+            track-remainders;
+        };
+
         behaviors {
+                drag_level_up: drag_level_up {
+                    compatible = "zmk,behavior-sensitivity-levels";
+                    #binding-cells = <0>;
+                    display-name = "Increase Drag Scroll Level";
+                    action = <5>;
+                };
+
+                drag_level_down: drag_level_down {
+                    compatible = "zmk,behavior-sensitivity-levels";
+                    #binding-cells = <0>;
+                    display-name = "Decrease Drag Scroll Level";
+                    action = <6>;
+                };
+
+                report_drag_level: report_drag_level {
+                    compatible = "zmk,behavior-status-report";
+                    #binding-cells = <0>;
+                    display-name = "Report Drag Scroll Sensitivity";
+                    action = <8>;
+                };
+
+                rate_cycle: rate_cycle {
+                    compatible = "zmk,behavior-status-report";
+                    #binding-cells = <0>;
+                    display-name = "Cycle Bluetooth Report Rate";
+                    action = <6>;
+                };
+
+                report_rate: report_rate {
+                    compatible = "zmk,behavior-status-report";
+                    #binding-cells = <0>;
+                    display-name = "Report Bluetooth Report Rate";
+                    action = <7>;
+                };
+
 
                 pointer_level_up: pointer_level_up {
                     compatible = "zmk,behavior-sensitivity-levels";
@@ -290,7 +333,7 @@
                         &mkp LCLK    &mkp RCLK
                         &mkp MCLK    &kp LG(LS(S))
                         &drag_usage LAYER_EXTRAS 0    &text_hold 0 0
-                        &trans    &trans
+                        &layer_hold_only LAYER_DRAG_SETTINGS 0    &layer_hold_only LAYER_RATE_SETTINGS 0
                         &layer_hold_only LAYER_FEEDBACK 0    &layer_hold_only LAYER_USER 0
                         &layer_hold_only LAYER_DEVICE 0
                     >;
@@ -379,6 +422,34 @@
                         &trans
                     >;
                 };
+
+                layer7 {
+                    display-name = "Report-rate Settings";
+                    bindings = <
+                        &trans    &trans
+                        &trans    &trans
+                        &trans    &trans
+                        &trans    &trans
+                        &rate_cycle    &zbs_adv
+                        &trans    &none
+                        &trans    &trans
+                        &report_rate
+                    >;
+                };
+
+                layer8 {
+                    display-name = "Drag-scroll Settings";
+                    bindings = <
+                        &trans    &trans
+                        &trans    &trans
+                        &trans    &trans
+                        &trans    &trans
+                        &drag_level_up    &drag_level_down
+                        &none    &trans
+                        &trans    &trans
+                        &report_drag_level
+                    >;
+                };
         };
 
 	trackball {
@@ -390,7 +461,7 @@
 			layers = <LAYER_SCROLL>;
 			input-processors = <&zip_bistable_scroll_xy_scaler>, <&zip_axis_clamper>,
 							   <&zip_xy_to_scroll_mapper>, <&zip_scroll_transform INPUT_TRANSFORM_Y_INVERT>,
-							   <&zip_dragscroll_accel>, <&zip_rotate_scroll>,
+							   <&zip_dragscroll_accel>, <&zip_drag_sensitivity>, <&zip_rotate_scroll>,
 							   <&esb_ip>, <&zip_ble_report_rate_limit>;
 		};
 

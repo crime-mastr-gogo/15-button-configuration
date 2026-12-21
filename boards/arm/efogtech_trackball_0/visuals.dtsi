@@ -8,6 +8,8 @@
 #define LAYER_SNIPE        4
 #define LAYER_USER         5
 #define LAYER_FEEDBACK     6
+#define LAYER_RATE_SETTINGS 7
+#define LAYER_DRAG_SETTINGS 8
 #endif
 
 / {
@@ -111,6 +113,28 @@
                     animation = "blink";
                     blink-on-ms = <200>;
                     blink-off-ms = <150>;
+                    persistent;
+                };
+
+                layer_rate_settings {
+                    event-type = "layer";
+                    layer-index = <LAYER_RATE_SETTINGS>;
+                    colors = [ff ff ff];
+                    animation = "blink";
+                    blink-on-ms = <200>;
+                    blink-off-ms = <150>;
+                    feedback-pattern = <100>;
+                    persistent;
+                };
+
+                layer_drag_settings {
+                    event-type = "layer";
+                    layer-index = <LAYER_DRAG_SETTINGS>;
+                    colors = [ff 00 ff];
+                    animation = "blink";
+                    blink-on-ms = <200>;
+                    blink-off-ms = <150>;
+                    feedback-pattern = <100>;
                     persistent;
                 };
 

@@ -8,12 +8,31 @@
 #include <zephyr/device.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/util.h>
+#include <zephyr/sys/atomic.h>
+#include <drivers/input_processor.h>
+#include <zephyr/dt-bindings/input/input-event-codes.h>
 #include <drivers/behavior.h>
 #include <drivers/p2sm_runtime.h>
 #include <zmk/behavior.h>
 
 #define LEVEL_COUNT 20
 #define DEFAULT_LEVEL 7
+
+static const uint16_t drag_gain_percent[] = {
+    40, 50, 60, 70, 80,
+    90, 100, 110, 120, 130,
+    150, 170, 190, 210, 230,
+    250, 275, 300, 325, 350
+};
+
+BUILD_ASSERT(ARRAY_SIZE(drag_gain_percent) == LEVEL_COUNT);
+
+static atomic_t active_drag_level = ATOMIC_INIT(DEFAULT_LEVEL);
+
+uint8_t trackball_get_drag_level(void) {
+    return (uint8_t)atomic_get(&active_drag_level);
+}
+
 
 static const float pointer_levels[] = {
     0.100000f, 0.116667f, 0.133333f, 0.150000f, 0.166667f,
@@ -38,11 +57,13 @@ BUILD_ASSERT(ARRAY_SIZE(twist_levels) == LEVEL_COUNT);
 struct sensitivity_selection {
     uint8_t pointer;
     uint8_t twist;
+    uint8_t drag;
 };
 
 static struct sensitivity_selection selected = {
     .pointer = DEFAULT_LEVEL,
     .twist = DEFAULT_LEVEL,
+    .drag = DEFAULT_LEVEL,
 };
 
 /* These functions will also be useful for future status reports. */
@@ -55,43 +76,72 @@ uint8_t trackball_get_twist_level(void) {
 }
 
 static void apply_levels(void) {
-    p2sm_set_move_coef(pointer_levels[selected.pointer - 1]);
-    p2sm_set_twist_coef(twist_levels[selected.twist - 1]);
+    const float move = pointer_levels[selected.pointer - 1];
+    const float twist = twist_levels[selected.twist - 1];
+
+    if (p2sm_get_move_coef() != move) {
+        p2sm_set_move_coef(move);
+    }
+
+    if (p2sm_get_twist_coef() != twist) {
+        p2sm_set_twist_coef(twist);
+    }
+
+    atomic_set(&active_drag_level, selected.drag);
 }
 
 /* Read the saved level numbers during startup. */
+static bool loaded_v2;
+
 static int sensitivity_settings_set(
     const char *name, size_t len,
     settings_read_cb read_cb, void *cb_arg) {
 
-    struct sensitivity_selection saved;
+    const bool version2 = strcmp(name, "levels_v2") == 0;
 
-    if (strcmp(name, "levels") != 0) {
+    if (!version2 && strcmp(name, "levels") != 0) {
         return -ENOENT;
     }
 
-    if (len != sizeof(saved)) {
+    if (!version2 && loaded_v2) {
+        return 0;
+    }
+
+    struct sensitivity_selection saved = {
+        .pointer = DEFAULT_LEVEL,
+        .twist = DEFAULT_LEVEL,
+        .drag = DEFAULT_LEVEL,
+    };
+
+    const size_t expected = version2 ? sizeof(saved) : 2;
+
+    if (len != expected) {
         return -EINVAL;
     }
 
-    int ret = read_cb(cb_arg, &saved, sizeof(saved));
+    int ret = read_cb(cb_arg, &saved, expected);
 
     if (ret < 0) {
         return ret;
     }
 
-    if (ret != sizeof(saved) ||
+    if (ret != (int)expected ||
         saved.pointer < 1 || saved.pointer > LEVEL_COUNT ||
-        saved.twist < 1 || saved.twist > LEVEL_COUNT) {
+        saved.twist < 1 || saved.twist > LEVEL_COUNT ||
+        saved.drag < 1 || saved.drag > LEVEL_COUNT) {
         return -EINVAL;
     }
 
     selected = saved;
 
+    if (version2) {
+        loaded_v2 = true;
+    }
+
     return 0;
 }
 
-/* Apply levels after the existing mixer settings have loaded. */
+/* Apply restored sensitivity after settings loading. */
 static int sensitivity_settings_commit(void) {
     apply_levels();
     return 0;
@@ -106,7 +156,7 @@ SETTINGS_STATIC_HANDLER_DEFINE(
 static int save_levels(struct sensitivity_selection next) {
 
     int ret = settings_save_one(
-        "custom_sensitivity/levels", &next, sizeof(next));
+        "custom_sensitivity/levels_v2", &next, sizeof(next));
 
     if (ret < 0) {
         return ret;
@@ -123,6 +173,19 @@ struct sensitivity_action_config {
 };
 
 static void report_sensitivity_change(uint8_t action) {
+    if (action == 5 || action == 6) {
+        static const enum trackball_led_color colors[] = {
+            TRACKBALL_LED_YELLOW
+        };
+
+        (void)trackball_led_pulses(
+            colors, 1, 100, 0,
+            ZAF_REPORT_FADE_NONE, false, 1, 75
+        );
+
+        return;
+    }
+
     if (action == 4) {
         const enum trackball_led_color colors[] = {
             TRACKBALL_LED_BLUE,
@@ -187,6 +250,19 @@ static int sensitivity_pressed(
     case 4:
         next.pointer = DEFAULT_LEVEL;
         next.twist = DEFAULT_LEVEL;
+        next.drag = DEFAULT_LEVEL;
+        break;
+
+    case 5:
+        if (next.drag < LEVEL_COUNT) {
+            next.drag++;
+        }
+        break;
+
+    case 6:
+        if (next.drag > 1) {
+            next.drag--;
+        }
         break;
 
     default:
@@ -195,7 +271,8 @@ static int sensitivity_pressed(
 
     /* Stop at minimum and maximum; never wrap. */
     if (next.pointer == selected.pointer &&
-        next.twist == selected.twist) {
+        next.twist == selected.twist &&
+        next.drag == selected.drag) {
 
         if (cfg->action == 4) {
             apply_levels();
@@ -240,3 +317,91 @@ static const struct behavior_driver_api sensitivity_api = {
         &sensitivity_api);
 
 DT_INST_FOREACH_STATUS_OKAY(SENSITIVITY_INST)
+
+
+/* Only the drag-scroll processing path uses this gain. */
+static int drag_sensitivity_process(
+    const struct device *dev,
+    struct input_event *event,
+    uint32_t param1,
+    uint32_t param2,
+    struct zmk_input_processor_state *state) {
+
+    if (event->type != INPUT_EV_REL) {
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
+    uint8_t axis;
+
+    if (event->code == INPUT_REL_WHEEL) {
+        axis = 0;
+    } else if (event->code == INPUT_REL_HWHEEL) {
+        axis = 1;
+    } else {
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
+    const uint8_t level = trackball_get_drag_level();
+
+    if (level < 1 || level > LEVEL_COUNT) {
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
+    static uint8_t previous_level[2] = {
+        DEFAULT_LEVEL, DEFAULT_LEVEL
+    };
+
+    int16_t *remainder = state ? state->remainder : NULL;
+
+    if (previous_level[axis] != level) {
+        if (remainder) {
+            *remainder = 0;
+        }
+
+        previous_level[axis] = level;
+    }
+
+    const uint16_t gain = drag_gain_percent[level - 1];
+
+    /* Unity gain preserves the existing scroll path exactly. */
+    if (gain == 100) {
+        if (remainder) {
+            *remainder = 0;
+        }
+
+        return ZMK_INPUT_PROC_CONTINUE;
+    }
+
+    int32_t total =
+        CLAMP(event->value, INT16_MIN, INT16_MAX) *
+        (int32_t)gain;
+
+    if (remainder) {
+        total += *remainder;
+    }
+
+    const int32_t scaled = total / 100;
+
+    if (remainder) {
+        *remainder = total - scaled * 100;
+    }
+
+    /* Leave headroom for downstream resolution remainders. */
+    event->value = CLAMP(
+        scaled, INT16_MIN + 16, INT16_MAX - 16
+    );
+
+    return ZMK_INPUT_PROC_CONTINUE;
+}
+
+static const struct zmk_input_processor_driver_api
+drag_sensitivity_processor_api = {
+    .handle_event = drag_sensitivity_process,
+};
+
+DEVICE_DT_DEFINE(
+    DT_NODELABEL(zip_drag_sensitivity),
+    NULL, NULL, NULL, NULL,
+    POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT,
+    &drag_sensitivity_processor_api
+);
