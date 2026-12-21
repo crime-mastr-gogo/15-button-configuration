@@ -2,6 +2,15 @@
 
 #include <stdbool.h>
 #include <zephyr/device.h>
+#include <zephyr/kernel.h>
+#include <zmk/ble.h>
+#include <zmk/usb.h>
+#include <zmk/hid.h>
+#include <zmk/endpoints.h>
+#include <zmk/events/endpoint_changed.h>
+#include <zmk/events/ble_active_profile_changed.h>
+#include <zmk/events/activity_state_changed.h>
+#include <zmk/events/layer_state_changed.h>
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
 #include <dt-bindings/zmk/pointing.h>
@@ -9,13 +18,162 @@
 
 struct drag_lock_data {
     bool active;
+    struct zmk_behavior_binding_event press_event;
 };
+
+K_MUTEX_DEFINE(trackball_drag_lock_mutex);
 
 static const struct zmk_behavior_binding left_click = {
     .behavior_dev = DEVICE_DT_NAME(DT_NODELABEL(mkp)),
     .param1 = LCLK,
     .param2 = 0,
 };
+
+
+/* Do not latch a software mouse button without a usable endpoint. */
+static bool drag_lock_endpoint_available(void) {
+    const struct zmk_endpoint_instance ep =
+        zmk_endpoints_selected();
+
+    if (ep.transport == ZMK_TRANSPORT_USB) {
+        return zmk_usb_is_hid_ready();
+    }
+
+    /* Preserve the existing dongle behaviour. */
+    if (zmk_ble_radio_yielded()) {
+        return true;
+    }
+
+    return zmk_ble_profile_is_connected(ep.ble.profile_index);
+}
+
+/* Release only the mouse-button press owned by Drag Lock. */
+static void drag_lock_cancel(void) {
+    const struct device *dev =
+        DEVICE_DT_GET(DT_NODELABEL(drag_lock));
+
+    if (!device_is_ready(dev)) {
+        return;
+    }
+
+    struct drag_lock_data *data = dev->data;
+
+    k_mutex_lock(&trackball_drag_lock_mutex, K_FOREVER);
+
+    if (data->active) {
+        struct zmk_behavior_binding_event event =
+            data->press_event;
+
+        event.timestamp = k_uptime_get();
+
+        int ret = zmk_behavior_invoke_binding(
+            &left_click, event, false
+        );
+
+        if (ret >= 0) {
+            data->active = false;
+        }
+    }
+
+    k_mutex_unlock(&trackball_drag_lock_mutex);
+}
+
+/*
+ * Usage Settings and Device Control contain profile switching,
+ * Bluetooth clearing and power-off operations.
+ * Cancel before these operations change the endpoint.
+ */
+static int drag_lock_event_listener(const zmk_event_t *eh) {
+    const struct zmk_layer_state_changed *layer =
+        as_zmk_layer_state_changed(eh);
+
+    if (layer && layer->state &&
+        (layer->layer == 1 || layer->layer == 2)) {
+
+        drag_lock_cancel();
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    const struct zmk_activity_state_changed *activity =
+        as_zmk_activity_state_changed(eh);
+
+    if (activity && activity->state != ZMK_ACTIVITY_ACTIVE) {
+        drag_lock_cancel();
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    if (as_zmk_endpoint_changed(eh)) {
+        drag_lock_cancel();
+        return ZMK_EV_EVENT_BUBBLE;
+    }
+
+    if (as_zmk_ble_active_profile_changed(eh)) {
+        const struct zmk_endpoint_instance ep =
+            zmk_endpoints_selected();
+
+        if (ep.transport == ZMK_TRANSPORT_BLE &&
+            !zmk_ble_radio_yielded() &&
+            !zmk_ble_profile_is_connected(ep.ble.profile_index)) {
+
+            drag_lock_cancel();
+        }
+    }
+
+    return ZMK_EV_EVENT_BUBBLE;
+}
+
+ZMK_LISTENER(trackball_drag_lock, drag_lock_event_listener);
+
+ZMK_SUBSCRIPTION(trackball_drag_lock, zmk_layer_state_changed);
+ZMK_SUBSCRIPTION(trackball_drag_lock, zmk_activity_state_changed);
+ZMK_SUBSCRIPTION(trackball_drag_lock, zmk_endpoint_changed);
+ZMK_SUBSCRIPTION(trackball_drag_lock, zmk_ble_active_profile_changed);
+
+/*
+ * ZMK clears the local mouse report during endpoint changes,
+ * but does not explicitly transmit that cleared mouse report.
+ *
+ * If Drag Lock is active, also send the released report to
+ * the old endpoint when that endpoint remains reachable.
+ */
+void __real_zmk_hid_mouse_clear(void);
+
+void __wrap_zmk_hid_mouse_clear(void) {
+    const struct device *dev =
+        DEVICE_DT_GET(DT_NODELABEL(drag_lock));
+
+    bool active = false;
+
+    if (device_is_ready(dev)) {
+        struct drag_lock_data *data = dev->data;
+
+        k_mutex_lock(&trackball_drag_lock_mutex, K_FOREVER);
+        active = data->active;
+        k_mutex_unlock(&trackball_drag_lock_mutex);
+    }
+
+    __real_zmk_hid_mouse_clear();
+
+    if (!active) {
+        return;
+    }
+
+    const struct zmk_endpoint_instance ep =
+        zmk_endpoints_selected();
+
+    if (ep.transport == ZMK_TRANSPORT_USB) {
+        if (zmk_usb_is_hid_ready()) {
+            (void)zmk_endpoints_send_mouse_report();
+        }
+    } else if (!zmk_ble_radio_yielded() &&
+               ep.ble.profile_index ==
+                   zmk_ble_active_profile_index() &&
+               zmk_ble_profile_is_connected(
+                   ep.ble.profile_index)) {
+
+        (void)zmk_endpoints_send_mouse_report();
+    }
+}
 
 static int drag_lock_pressed(
     struct zmk_behavior_binding *binding,
@@ -26,16 +184,36 @@ static int drag_lock_pressed(
 
     struct drag_lock_data *data = dev->data;
 
+    k_mutex_lock(&trackball_drag_lock_mutex, K_FOREVER);
+
     bool next_state = !data->active;
 
+    if (next_state && !drag_lock_endpoint_available()) {
+        k_mutex_unlock(&trackball_drag_lock_mutex);
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
+
+    struct zmk_behavior_binding_event click_event =
+        next_state ? event : data->press_event;
+
+    click_event.timestamp = k_uptime_get();
+
     int ret = zmk_behavior_invoke_binding(
-        &left_click, event, next_state);
+        &left_click, click_event, next_state
+    );
 
     if (ret < 0) {
+        k_mutex_unlock(&trackball_drag_lock_mutex);
         return ret;
     }
 
+    if (next_state) {
+        data->press_event = event;
+    }
+
     data->active = next_state;
+
+    k_mutex_unlock(&trackball_drag_lock_mutex);
 
     static const struct zaf_report_step steps[] = {
         {.color = {255, 153, 0}, .duration_ms = 100},
