@@ -1,6 +1,7 @@
 #define DT_DRV_COMPAT zmk_behavior_drag_lock
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
 #include <zmk/ble.h>
@@ -19,9 +20,92 @@
 struct drag_lock_data {
     bool active;
     struct zmk_behavior_binding_event press_event;
+    uint32_t warning_due_ms;
 };
 
 K_MUTEX_DEFINE(trackball_drag_lock_mutex);
+
+#define DRAG_WARNING_DELAY_MS  10000U
+#define DRAG_WARNING_PERIOD_MS  1000U
+
+static void drag_lock_warning_handler(struct k_work *work);
+
+K_WORK_DELAYABLE_DEFINE(
+    trackball_drag_lock_warning_work,
+    drag_lock_warning_handler
+);
+
+/* Called with the drag-lock mutex held. */
+static void drag_lock_warning_start(
+    struct drag_lock_data *data
+) {
+    data->warning_due_ms =
+        k_uptime_get_32() + DRAG_WARNING_DELAY_MS;
+
+    (void)k_work_reschedule(
+        &trackball_drag_lock_warning_work,
+        K_MSEC(DRAG_WARNING_DELAY_MS)
+    );
+}
+
+/* Called with the drag-lock mutex held. */
+static void drag_lock_warning_stop(void) {
+    (void)k_work_cancel_delayable(
+        &trackball_drag_lock_warning_work
+    );
+
+    zaf_drag_lock_warning(false);
+}
+
+static void drag_lock_warning_handler(
+    struct k_work *work
+) {
+    const struct device *dev =
+        DEVICE_DT_GET(DT_NODELABEL(drag_lock));
+
+    if (!device_is_ready(dev)) {
+        return;
+    }
+
+    struct drag_lock_data *data = dev->data;
+
+    /* Never block the system workqueue waiting for the mutex. */
+    if (k_mutex_lock(
+            &trackball_drag_lock_mutex,
+            K_NO_WAIT
+        ) != 0) {
+
+        (void)k_work_reschedule(
+            &trackball_drag_lock_warning_work,
+            K_MSEC(20)
+        );
+
+        return;
+    }
+
+    if (data->active) {
+        const uint32_t now = k_uptime_get_32();
+
+        int32_t remaining =
+            (int32_t)(data->warning_due_ms - now);
+
+        if (remaining <= 0) {
+            zaf_drag_lock_warning(true);
+
+            data->warning_due_ms =
+                now + DRAG_WARNING_PERIOD_MS;
+
+            remaining = DRAG_WARNING_PERIOD_MS;
+        }
+
+        (void)k_work_reschedule(
+            &trackball_drag_lock_warning_work,
+            K_MSEC(remaining)
+        );
+    }
+
+    k_mutex_unlock(&trackball_drag_lock_mutex);
+}
 
 static const struct zmk_behavior_binding left_click = {
     .behavior_dev = DEVICE_DT_NAME(DT_NODELABEL(mkp)),
@@ -72,6 +156,7 @@ static void drag_lock_cancel(void) {
 
         if (ret >= 0) {
             data->active = false;
+            drag_lock_warning_stop();
         }
     }
 
@@ -212,6 +297,12 @@ static int drag_lock_pressed(
     }
 
     data->active = next_state;
+
+    if (next_state) {
+        drag_lock_warning_start(data);
+    } else {
+        drag_lock_warning_stop();
+    }
 
     k_mutex_unlock(&trackball_drag_lock_mutex);
 
