@@ -24,7 +24,7 @@ manifest:
       revision: "e3b649f"
     - name: zmk-adaptive-feedback
       url: https://github.com/crime-mastr-gogo/zmk-adaptive-feedback
-      revision: "d91c2e8e84b3eb6e870bf60266220b931e118bf8"
+      revision: "e124bfd2518696f9b0c30e1dedb51ed9dce57904"
     - name: zmk-behavior-follower
       remote: efogdev
       revision: "c27fe57"
