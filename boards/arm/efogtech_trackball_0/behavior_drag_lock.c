@@ -218,34 +218,27 @@ ZMK_SUBSCRIPTION(trackball_drag_lock, zmk_ble_active_profile_changed);
  * ZMK clears the local mouse report during endpoint changes,
  * but does not explicitly transmit that cleared mouse report.
  *
- * If Drag Lock is active, also send the released report to
- * the old endpoint when that endpoint remains reachable.
+ * Send the released report to the old endpoint whenever
+ * that endpoint remains reachable.
  */
 void __real_zmk_hid_mouse_clear(void);
 
 void __wrap_zmk_hid_mouse_clear(void) {
-    const struct device *dev =
-        DEVICE_DT_GET(DT_NODELABEL(drag_lock));
-
-    bool active = false;
-
-    if (device_is_ready(dev)) {
-        struct drag_lock_data *data = dev->data;
-
-        k_mutex_lock(&trackball_drag_lock_mutex, K_FOREVER);
-        active = data->active;
-        k_mutex_unlock(&trackball_drag_lock_mutex);
-    }
-
+    /*
+     * Clear all mouse button and movement fields.
+     * Keep native mouse-button ownership intact.
+     */
     __real_zmk_hid_mouse_clear();
-
-    if (!active) {
-        return;
-    }
 
     const struct zmk_endpoint_instance ep =
         zmk_endpoints_selected();
 
+    /*
+     * Send the cleared report to the previous endpoint
+     * whenever that endpoint remains reachable.
+     *
+     * Applies to all mouse buttons, not only drag lock.
+     */
     if (ep.transport == ZMK_TRANSPORT_USB) {
         if (zmk_usb_is_hid_ready()) {
             (void)zmk_endpoints_send_mouse_report();
