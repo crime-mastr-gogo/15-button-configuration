@@ -15,8 +15,8 @@
 #define LAYER_SNIPE        4
 #define LAYER_USER         5
 #define LAYER_FEEDBACK     6
-#define LAYER_VIB_TEST     7
 #endif
+#define LAYER_VIB_TEST     7
 
 &zip_2s_mixer {
     drag-scroll-layer = <LAYER_SCROLL>;
