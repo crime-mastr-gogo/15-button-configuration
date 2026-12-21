@@ -1,0 +1,12 @@
+description: Caps Lock independent text macro
+compatible: "zmk,behavior-caps-macro"
+include: zero_param.yaml
+
+properties:
+  normal-macro:
+    type: phandle
+    required: true
+
+  caps-macro:
+    type: phandle
+    required: true

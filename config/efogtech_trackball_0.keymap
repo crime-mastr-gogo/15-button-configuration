@@ -196,10 +196,10 @@
                         #binding-cells = <0>;
                         display-name = "Scroll Resolution Toggle";
                 };
-                text_macro: text_macro {
+                text_macro_normal: text_macro_normal {
                         compatible = "zmk,behavior-macro";
                         #binding-cells = <0>;
-                        display-name = "Custom Text Macro";
+                        display-name = "Text Macro - Caps Lock Off";
                         wait-ms = <30>;
                         tap-ms = <30>;
 
@@ -224,6 +224,44 @@
                             &kp LS(H)
                             &kp ENTER
                         >;
+                };
+
+                text_macro_caps: text_macro_caps {
+                        compatible = "zmk,behavior-macro";
+                        #binding-cells = <0>;
+                        display-name = "Text Macro - Caps Lock On";
+                        wait-ms = <30>;
+                        tap-ms = <30>;
+
+                        bindings = <
+                            &macro_tap
+                            &macro_led_report
+                            &kp DOT
+                            &kp LS(L)
+                            &kp COMMA
+                            &kp LS(K)
+                            &kp LS(M)
+                            &kp LS(J)
+                            &kp LS(N)
+                            &kp LS(H)
+                            &kp LS(DOT)
+                            &kp L
+                            &kp LS(COMMA)
+                            &kp K
+                            &kp M
+                            &kp J
+                            &kp N
+                            &kp H
+                            &kp ENTER
+                        >;
+                };
+
+                text_macro: text_macro {
+                        compatible = "zmk,behavior-caps-macro";
+                        #binding-cells = <0>;
+                        display-name = "Custom Text Macro";
+                        normal-macro = <&text_macro_normal>;
+                        caps-macro = <&text_macro_caps>;
                 };
 
                 text_hold: text_hold {

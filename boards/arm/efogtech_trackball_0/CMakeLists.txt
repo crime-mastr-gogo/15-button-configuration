@@ -24,3 +24,4 @@ set_property(SOURCE
     "${CMAKE_CURRENT_SOURCE_DIR}/trackball_led_feedback.c"
     APPEND PROPERTY COMPILE_OPTIONS -Os
 )
+zephyr_library_sources(behavior_caps_macro.c)
