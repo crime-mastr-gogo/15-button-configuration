@@ -25,3 +25,4 @@ set_property(SOURCE
     APPEND PROPERTY COMPILE_OPTIONS -Os
 )
 zephyr_library_sources(behavior_caps_macro.c)
+zephyr_library_sources(behavior_vibration_test.c)

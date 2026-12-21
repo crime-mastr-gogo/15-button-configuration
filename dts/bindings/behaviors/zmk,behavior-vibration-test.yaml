@@ -1,0 +1,3 @@
+description: Temporary vibration duration test
+compatible: "zmk,behavior-vibration-test"
+include: one_param.yaml

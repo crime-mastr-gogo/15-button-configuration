@@ -15,6 +15,7 @@
 #define LAYER_SNIPE        4
 #define LAYER_USER         5
 #define LAYER_FEEDBACK     6
+#define LAYER_VIB_TEST     7
 #endif
 
 &zip_2s_mixer {
@@ -60,6 +61,12 @@
                         compatible = "zmk,behavior-vibration-toggle";
                         #binding-cells = <0>;
                         display-name = "Vibration Toggle";
+                };
+
+                vibration_test: vibration_test {
+                    compatible = "zmk,behavior-vibration-test";
+                    #binding-cells = <1>;
+                    display-name = "Vibration Duration Test";
                 };
 
                 drag_usage: drag_usage {
@@ -290,7 +297,7 @@
                         &mkp LCLK    &mkp RCLK
                         &mkp MCLK    &kp LG(LS(S))
                         &drag_usage LAYER_EXTRAS 0    &text_hold 0 0
-                        &trans    &trans
+                        &layer_hold_only LAYER_VIB_TEST 0    &layer_hold_only LAYER_VIB_TEST 0
                         &layer_hold_only LAYER_FEEDBACK 0    &layer_hold_only LAYER_USER 0
                         &layer_hold_only LAYER_DEVICE 0
                     >;
@@ -377,6 +384,20 @@
                         &trans    &trans
                         &trans    &trans
                         &trans
+                    >;
+                };
+
+                layer7 {
+                    display-name = "Vibration Test";
+                    bindings = <
+                        &vibration_test 20     &vibration_test 30
+                        &vibration_test 40     &vibration_test 50
+                        &vibration_test 60     &vibration_test 75
+                        &vibration_test 100    &vibration_test 125
+                        &vibration_test 150    &vibration_test 200
+                        &none                  &none
+                        &vibration_test 250    &vibration_test 300
+                        &vibration_test 400
                     >;
                 };
         };
