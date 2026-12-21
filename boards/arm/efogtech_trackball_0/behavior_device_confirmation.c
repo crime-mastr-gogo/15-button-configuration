@@ -1,6 +1,12 @@
 #define DT_DRV_COMPAT zmk_behavior_device_confirmation
 
 #include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <zephyr/bluetooth/bluetooth.h>
+#include <zephyr/bluetooth/conn.h>
+#include <zephyr/settings/settings.h>
+#include <zephyr/sys/reboot.h>
 #include <errno.h>
 
 #include <zephyr/device.h>
@@ -26,6 +32,89 @@ static atomic_t action_pending = ATOMIC_INIT(0);
 static uint8_t pending_action;
 static int pending_profile;
 
+
+/* Verify that the Bluetooth stack has no remaining bonds. */
+static void check_remaining_bond(
+    const struct bt_bond_info *info,
+    void *user_data) {
+
+    bool *remaining = user_data;
+    *remaining = true;
+}
+
+/* Clear Bluetooth data without erasing other device settings. */
+static void clear_bluetooth_and_restart(void) {
+    int ret;
+
+    /* Stop advertising during bond cleanup. */
+    (void)zmk_ble_adv_stop();
+
+    /* Remove all bonds, including untracked or stale bonds. */
+    ret = bt_unpair(BT_ID_DEFAULT, NULL);
+
+    if (ret < 0) {
+        LOG_ERR("Bluetooth unpair failed: %d", ret);
+        return;
+    }
+
+    /* Clear ZMK profile records and select the first BLE profile. */
+    zmk_ble_clear_all_bonds();
+
+    (void)zmk_ble_adv_stop();
+
+    /* Verify that no Bluetooth bonds remain. */
+    bool remaining = false;
+
+    bt_foreach_bond(
+        BT_ID_DEFAULT,
+        check_remaining_bond,
+        &remaining
+    );
+
+    if (remaining) {
+        LOG_ERR("Bluetooth bonds remain after reset");
+        return;
+    }
+
+    /* Remove persistent Bluetooth profile records. */
+    for (uint8_t i = 0; i < ZMK_BLE_PROFILE_COUNT; i++) {
+        char key[24];
+
+        if (!zmk_ble_profile_is_open(i)) {
+            LOG_ERR("Bluetooth profile not cleared: %u", i);
+            return;
+        }
+
+        snprintf(key, sizeof(key), "ble/profiles/%u", i);
+
+        ret = settings_delete(key);
+
+        if (ret < 0 && ret != -ENOENT) {
+            LOG_ERR("Bluetooth profile deletion failed: %d", ret);
+            return;
+        }
+    }
+
+    /* Save profile selection before restarting.
+     * The normal ZMK profile save is delayed.
+     */
+    const uint8_t first_profile = 0;
+
+    ret = settings_save_one(
+        "ble/active_profile",
+        &first_profile,
+        sizeof(first_profile)
+    );
+
+    if (ret < 0) {
+        LOG_ERR("Bluetooth profile save failed: %d", ret);
+        return;
+    }
+
+    /* Restart with a clean Bluetooth stack. */
+    sys_reboot(SYS_REBOOT_COLD);
+}
+
 static void run_confirmed_action(struct k_work *work) {
     if (zaf_feedback_protected_active()) {
         k_work_reschedule(
@@ -40,7 +129,7 @@ static void run_confirmed_action(struct k_work *work) {
         break;
 
     case 1:
-        zmk_ble_clear_all_bonds();
+        clear_bluetooth_and_restart();
         break;
 
     case 2:
