@@ -79,13 +79,7 @@ static void apply_levels(void) {
     const float move = pointer_levels[selected.pointer - 1];
     const float twist = twist_levels[selected.twist - 1];
 
-    if (p2sm_get_move_coef() != move) {
-        p2sm_set_move_coef(move);
-    }
-
-    if (p2sm_get_twist_coef() != twist) {
-        p2sm_set_twist_coef(twist);
-    }
+    p2sm_set_coefficients_runtime(move, twist);
 
     atomic_set(&active_drag_level, selected.drag);
 }
