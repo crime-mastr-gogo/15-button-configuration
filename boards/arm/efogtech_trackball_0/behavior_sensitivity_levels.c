@@ -12,10 +12,6 @@
 #include <drivers/p2sm_runtime.h>
 #include <zmk/behavior.h>
 
-#if IS_ENABLED(CONFIG_ZMK_FEEDBACK_COMMON)
-#include <zmk/feedback_common/feedback_gpio.h>
-#endif
-
 #define LEVEL_COUNT 20
 #define DEFAULT_LEVEL 7
 
@@ -136,8 +132,8 @@ static void report_sensitivity_change(uint8_t action) {
         };
 
         (void)trackball_led_pulses(
-            colors, 4, 200, 150,
-            ZAF_REPORT_FADE_NONE, false, 4, 150
+            colors, 4, 150, 150,
+            ZAF_REPORT_FADE_NONE, false, 4, 100
         );
     } else {
         const enum trackball_led_color colors[] = {
@@ -145,8 +141,8 @@ static void report_sensitivity_change(uint8_t action) {
         };
 
         (void)trackball_led_pulses(
-            colors, 1, 200, 0,
-            ZAF_REPORT_FADE_NONE, false, 1, 80
+            colors, 1, 100, 0,
+            ZAF_REPORT_FADE_NONE, false, 1, 75
         );
     }
 }
@@ -214,13 +210,6 @@ static int sensitivity_pressed(
     if (ret < 0) {
         return ret;
     }
-
-#if IS_ENABLED(CONFIG_ZMK_FEEDBACK_COMMON)
-    /* Retain the original sensitivity adjustment feedback. */
-    if (cfg->action != 4) {
-        fbc_trigger(65);
-    }
-#endif
 
     report_sensitivity_change(cfg->action);
 

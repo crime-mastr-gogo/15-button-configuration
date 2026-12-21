@@ -69,7 +69,7 @@ static int report_count(struct zaf_rgb color,
             is_long ? LONG_PULSE_MS : SHORT_PULSE_MS;
 
         const uint16_t vibration_ms =
-            is_long ? 250 : 100;
+            is_long ? 150 : 75;
 
         steps[count++] = (struct zaf_report_step){
             .color = is_long
@@ -130,13 +130,13 @@ static int report_battery(void) {
 /* Shared by the automatic toggle indication and status report. */
 int trackball_report_scroll_mode(bool high_res) {
     const uint16_t intervals[] = {
-        250, 250,
-        250, 250,
-        250, 250
+        150, 150,
+        150, 150,
+        150, 150
     };
 
     static const uint16_t vibration[] = {
-        150, 350, 150, 350, 150
+        75, 225, 75, 225, 75
     };
 
     int ret = zaf_report_start(
@@ -192,13 +192,12 @@ static int status_report_pressed(
     case 5: {
         const enum trackball_led_color colors[] = {
             TRACKBALL_LED_MAGENTA,
-            TRACKBALL_LED_MAGENTA,
             TRACKBALL_LED_MAGENTA
         };
 
         ret = trackball_led_pulses(
-            colors, 3, 200, 150,
-            ZAF_REPORT_FADE_NONE, false, 3, 80
+            colors, 2, 100, 100,
+            ZAF_REPORT_FADE_NONE, false, 1, 75
         );
         break;
     }

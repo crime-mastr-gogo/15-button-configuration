@@ -52,29 +52,29 @@
 
 		layer_extras {
 		    event-type = "layer";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <100>;
 		    layer-index = <LAYER_EXTRAS>;
 		    colors = [ff 99 00];
 		    animation = "blink";
-		    blink-on-ms = <400>;
-		    blink-off-ms = <600>;
+		    blink-on-ms = <200>;
+		    blink-off-ms = <150>;
 		    persistent;
 		};
 
 		layer_device {
 		    event-type = "layer";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <100>;
 		    layer-index = <LAYER_DEVICE>;
 		    colors = [80 00 ff];
 		    animation = "blink";
-		    blink-on-ms = <400>;
-		    blink-off-ms = <600>;
+		    blink-on-ms = <200>;
+		    blink-off-ms = <150>;
 		    persistent;
 		};
 
 		layer_scroll {
 			event-type = "layer";
-			feedback-pattern = <150>;
+			feedback-pattern = <100>;
 			layer-index = <LAYER_SCROLL>;
 			colors = [ff 00 00];
                         animation = "rainbow";
@@ -84,7 +84,7 @@
 
 		layer_snipe {
 			event-type = "layer";
-			feedback-pattern = <150>;
+			feedback-pattern = <100>;
 			layer-index = <LAYER_SNIPE>;
 			colors = [ff 00 00];
                         animation = "rainbow";
@@ -94,23 +94,23 @@
 
 		layer_user {
 		    event-type = "layer";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <100>;
 		    layer-index = <LAYER_USER>;
 		    colors = [00 ff ff];
 		    animation = "blink";
-		    blink-on-ms = <400>;
-		    blink-off-ms = <600>;
+		    blink-on-ms = <200>;
+		    blink-off-ms = <150>;
 		    persistent;
 		};
 
                 layer_feedback_control {
                     event-type = "layer";
-                    feedback-pattern = <150>;
+                    feedback-pattern = <100>;
                     layer-index = <LAYER_FEEDBACK>;
                     colors = [00 ff 00];
                     animation = "blink";
-                    blink-on-ms = <400>;
-                    blink-off-ms = <600>;
+                    blink-on-ms = <200>;
+                    blink-off-ms = <150>;
                     persistent;
                 };
 
@@ -133,10 +133,10 @@
 		studio_unlocked {
 			label = "Studio unlocked";
 			event-type = "studio-unlock";
-			feedback-pattern = <250>;
+			feedback-pattern = <100>;
 			colors = [ff 99 00];
 			animation = "flash";
-			flash-duration-ms = <300>;
+			flash-duration-ms = <200>;
 			flash-ease-in-ms = <0>;
 			flash-ease-out-ms = <0>;
 		};
@@ -176,7 +176,7 @@
 		evt_ble_1 {
 		    label = "Bluetooth 1";
 		    event-type = "ble-profile";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <75>;
 		    colors = [00 66 ff];
 		    animation = "solid";
 		    ble-profile-index = <0>;
@@ -185,7 +185,7 @@
 		evt_ble_2 {
 		    label = "Bluetooth 2";
 		    event-type = "ble-profile";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <75>;
 		    colors = [00 ff 00];
 		    animation = "solid";
 		    ble-profile-index = <1>;
@@ -194,7 +194,7 @@
 		evt_ble_3 {
 		    label = "Bluetooth 3";
 		    event-type = "ble-profile";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <75>;
 		    colors = [ff 99 00];
 		    animation = "solid";
 		    ble-profile-index = <2>;
@@ -203,7 +203,7 @@
 		evt_ble_4 {
 		    label = "Bluetooth 4";
 		    event-type = "ble-profile";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <75>;
 		    colors = [ff 00 ff];
 		    animation = "solid";
 		    ble-profile-index = <3>;
@@ -212,7 +212,7 @@
 		evt_ble_5 {
 		    label = "Bluetooth 5";
 		    event-type = "ble-profile";
-		    feedback-pattern = <150>;
+		    feedback-pattern = <75>;
 		    colors = [ff ff ff];
 		    animation = "solid";
 		    ble-profile-index = <4>;
@@ -221,7 +221,7 @@
 		evt_ble_dongle {
 		    label = "USB dongle";
 		    event-type = "ble-profile";
-		    feedback-pattern = <150 100 150 100 150>;
+		    feedback-pattern = <75 100 75 100 75>;
 		    colors = [ff 00 00];
 		    animation = "rainbow";
 		    rainbow-duration-ms = <1000>;

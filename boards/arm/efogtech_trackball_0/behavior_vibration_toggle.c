@@ -170,11 +170,11 @@ static int vibration_pressed(
     }
 
     static const uint16_t ascending[] = {
-        100, 100, 200, 100, 300, 100, 400
+        75, 100, 100, 100, 150, 100, 200
     };
 
     static const uint16_t descending[] = {
-        400, 100, 300, 100, 200, 100, 100
+        200, 100, 150, 100, 100, 100, 75
     };
 
     const bool turning_on = !enabled;

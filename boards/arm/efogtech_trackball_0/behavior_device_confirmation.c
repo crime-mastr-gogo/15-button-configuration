@@ -90,8 +90,8 @@ static int device_confirmation_pressed(
         };
 
         duration = trackball_led_pulses(
-            colors, 3, 200, 150,
-            ZAF_REPORT_FADE_NONE, true, 3, 250
+            colors, 3, 150, 150,
+            ZAF_REPORT_FADE_NONE, true, 3, 150
         );
         break;
     }
@@ -105,8 +105,8 @@ static int device_confirmation_pressed(
         };
 
         duration = trackball_led_pulses(
-            colors, 4, 200, 150,
-            ZAF_REPORT_FADE_NONE, true, 3, 250
+            colors, 4, 150, 150,
+            ZAF_REPORT_FADE_NONE, true, 3, 150
         );
         break;
     }
@@ -119,8 +119,8 @@ static int device_confirmation_pressed(
         };
 
         duration = trackball_led_pulses(
-            colors, 3, 200, 150,
-            ZAF_REPORT_FADE_NONE, true, 3, 150
+            colors, 3, 100, 150,
+            ZAF_REPORT_FADE_NONE, true, 3, 100
         );
         break;
     }

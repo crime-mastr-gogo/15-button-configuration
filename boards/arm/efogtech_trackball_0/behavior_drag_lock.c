@@ -43,7 +43,7 @@ static int drag_lock_pressed(
         {.color = {255, 153, 0}, .duration_ms = 100},
     };
 
-    static const uint16_t vibration[] = {100, 100, 100};
+    static const uint16_t vibration[] = {75, 125, 75};
 
     ret = zaf_report_sequence(
         steps, next_state ? 1 : 3,
