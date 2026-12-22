@@ -249,22 +249,21 @@
                         bindings = <
                             &macro_tap
                             &macro_led_report
-                            &kp DOT
                             &kp L
-                            &kp COMMA
                             &kp K
-                            &kp M
-                            &kp J
-                            &kp N
-                            &kp H
-                            &kp LS(DOT)
-                            &kp LS(L)
-                            &kp LS(COMMA)
-                            &kp LS(K)
-                            &kp LS(M)
-                            &kp LS(J)
-                            &kp LS(N)
-                            &kp LS(H)
+                            &kp I
+                            &kp O
+                            &kp N9
+                            &kp N8
+                            &kp LS(N7)
+                            &kp LS(N5)
+                            &kp LS(Y)
+                            &kp LS(U)
+                            &kp LS(N7)
+                            &kp LS(N6)
+                            &kp LS(N5)
+                            &kp LS(G)
+                            &kp LS(N7)
                             &kp ENTER
                         >;
                 };
@@ -279,22 +278,21 @@
                         bindings = <
                             &macro_tap
                             &macro_led_report
-                            &kp DOT
                             &kp LS(L)
-                            &kp COMMA
                             &kp LS(K)
-                            &kp LS(M)
-                            &kp LS(J)
-                            &kp LS(N)
-                            &kp LS(H)
-                            &kp LS(DOT)
-                            &kp L
-                            &kp LS(COMMA)
-                            &kp K
-                            &kp M
-                            &kp J
-                            &kp N
-                            &kp H
+                            &kp LS(I)
+                            &kp LS(O)
+                            &kp N9
+                            &kp N8
+                            &kp LS(N7)
+                            &kp LS(N5)
+                            &kp Y
+                            &kp U
+                            &kp LS(N7)
+                            &kp LS(N6)
+                            &kp LS(N5)
+                            &kp G
+                            &kp LS(N7)
                             &kp ENTER
                         >;
                 };
