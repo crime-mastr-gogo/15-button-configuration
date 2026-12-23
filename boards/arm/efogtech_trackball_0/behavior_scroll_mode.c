@@ -18,6 +18,8 @@
 
 LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 
+extern void tb_motion_invalidate(void);
+
 /* Standard scrolling is the first-time default. */
 static atomic_t high_res = ATOMIC_INIT(0);
 
@@ -88,6 +90,7 @@ static int scroll_mode_pressed(
     memset(remainders, 0, sizeof(remainders));
     atomic_set(&high_res, next);
     k_spin_unlock(&scroll_lock, mode_key);
+    tb_motion_invalidate();
 
     (void)trackball_report_scroll_mode(next != 0);
 

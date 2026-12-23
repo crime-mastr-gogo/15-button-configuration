@@ -1,0 +1,110 @@
+"""Prepare build-only source copies for the four pinned dependencies."""
+import sys
+from pathlib import Path
+
+def edit(text,old,new):
+    if text.count(old)!=1:
+        raise SystemExit("V2 source check failed at "+repr(old[:60]))
+    return text.replace(old,new,1)
+
+def persistence(s, tag, fn, schedule, original, save):
+    # Both the usual save and power-off run on the Zephyr system workqueue.
+    # Consume a dirty bit, never synchronously wait for work on the same queue.
+    s='#include <zephyr/sys/atomic.h>\n'+s
+    head='static void '+fn+'(struct k_work *work) {'
+    s=edit(s,head,'''
+static atomic_t tb_TAG_dirty;
+int tb_flush_TAG(void);
+int tb_flush_TAG(void) {
+    if (!atomic_cas(&tb_TAG_dirty, 1, 0)) {
+        return 0;
+    }'''.replace('TAG',tag))
+    s=edit(s,original,save+'''
+    if (rc < 0) {
+        atomic_set(&tb_TAG_dirty, 1);
+        LOG_ERR("TAG settings save failed: %d", rc);
+    }
+    return rc;
+}
+
+static void FN(struct k_work *work) {
+    (void)tb_flush_TAG();'''.replace('TAG',tag).replace('FN',fn))
+    return edit(s,schedule,'    atomic_set(&tb_'+tag+'_dirty, 1);\n'+schedule)
+
+def feedback(s):
+    s='#include <errno.h>\n'+s
+    s=edit(s,'    if (zaf_tick_decrement(&zaf_state.usb_event_ticks)) {','''    /* Expire even when a higher priority indication hides the flash. */
+    (void)zaf_tick_decrement(&zaf_state.no_endpoint_event_ticks);
+    if (zaf_tick_decrement(&zaf_state.usb_event_ticks)) {''')
+    s=edit(s,'    prev_no_ep = now_no_ep;', '''    if (!now_no_ep) {
+        zaf_state.no_endpoint_event_ticks = UINT16_MAX;
+    }
+    prev_no_ep = now_no_ep;''')
+    s=edit(s,'if (zaf_state.no_endpoint_event_ticks != 0xFFFF) {','''if (zaf_state.no_endpoint_event_ticks != 0xFFFF &&
+        !zaf_state.usb_connected && !zaf_state.ble_connected &&
+        zaf_state.flash_active) {''')
+    s=edit(s,'            k_work_reschedule(&zaf_feedback_step_work, K_MSEC(dur));','''            if (k_work_reschedule(&zaf_feedback_step_work, K_MSEC(dur)) < 0) {
+                zaf_feedback_pattern_idx = zaf_feedback_pattern_len;
+                continue; /* use the normal motor-off path */
+            }''')
+    s=edit(s,'''        k_work_reschedule(
+            &zaf_feedback_step_work,
+            K_MSEC(zaf_config.feedback_delay_ms)
+        );''','''        if (k_work_reschedule(&zaf_feedback_step_work,
+                              K_MSEC(zaf_config.feedback_delay_ms)) < 0) {
+            zaf_feedback_stop();
+            return -EIO;
+        }''')
+    return persistence(s,'led','zaf_save_work_fn','    const int ret = k_work_reschedule(&zaf_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));',
+        '    settings_save_one("argb/state", &p, sizeof(p));',
+        '    int rc = settings_save_one("argb/state", &p, sizeof(p));')
+
+def bluetooth(s):
+    return persistence(s,'ble','ble_save_profile_work','    return k_work_reschedule(&ble_save_work, K_MSEC(CONFIG_ZMK_SETTINGS_SAVE_DEBOUNCE));',
+        '    settings_save_one("ble/active_profile", &active_profile, sizeof(active_profile));',
+        '''    const uint8_t current = active_profile;
+    int rc = settings_save_one("ble/active_profile", &current, sizeof(current));''')
+
+def rate(s):
+    a=s.index('    const int err = settings_save_one(ZIP_RRL_SETTINGS_PREFIX')
+    b=s.index('\n}',a)
+    s=persistence(s,'rate','zip_rrl_save_work_cb','    k_work_reschedule(&zip_rrl_save_work, K_MSEC(CONFIG_ZIP_RRL_SETTINGS_SAVE_DELAY));',s[a:b],'''    const uint8_t current = g_delay;
+    int rc = settings_save_one(ZIP_RRL_SETTINGS_PREFIX, &current, sizeof(current));''')
+    s=edit(s,'    g_delay = value;', '''    if (g_delay == value) return;
+    g_delay = value;
+    extern void tb_motion_invalidate(void);
+    tb_motion_invalidate();''')
+    return s
+
+def listener(s):
+    point='static int apply_config('
+    s=edit(s,point,Path(__file__).with_name('motion.inc').read_text()+'\n'+point)
+    s=edit(s,'        int ret = zmk_input_processor_handle_event(proc_e->dev, evt, proc_e->param1,','''        /* This board places the Bluetooth limiter last, after motion processing. */
+        if (proc_e->dev == TB_LIMITER && p + 1 == cfg->processors_len &&
+            evt->type == INPUT_EV_REL && behavior_rate_limit_get_current_ms() &&
+            zmk_endpoints_selected().transport == ZMK_TRANSPORT_BLE &&
+            !zmk_ble_radio_yielded()) {
+            return TB_RATE_FRAME;
+        }
+        int ret = zmk_input_processor_handle_event(proc_e->dev, evt, proc_e->param1,''')
+    return edit(s,'    if (evt->sync) {\n        if (data->mouse.wheel_data.mode', '''    if (evt->sync) {
+        if (ret == TB_RATE_FRAME && !data->mouse.button_set && !data->mouse.button_clear) {
+            tb_rate_frame(data);
+            return;
+        }
+        if (data->mouse.wheel_data.mode''')
+
+def main(root,out):
+    out.mkdir(exist_ok=True,parents=True)
+    for name,transform in [
+        ('zmk/app/src/ble.c', bluetooth),
+        ('zmk/app/src/pointing/input_listener.c',listener),
+        ('zmk-report-rate-limit/src/pointing/input_processor_report_rate_limit.c',rate),
+        ('zmk-adaptive-feedback/src/adaptive_feedback.c',feedback)]:
+        src=root/name
+        dst=out/src.name
+        body=transform(src.read_text())
+        if not dst.exists() or dst.read_text()!=body:
+            dst.write_text(body)
+if __name__=='__main__':
+    main(Path(sys.argv[1]),Path(sys.argv[2]))

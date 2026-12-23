@@ -31,6 +31,11 @@ static atomic_t action_pending = ATOMIC_INIT(0);
 
 static uint8_t pending_action;
 static int pending_profile;
+static int64_t pending_deadline;
+
+extern int tb_flush_led(void);
+extern int tb_flush_rate(void);
+extern int tb_flush_ble(void);
 
 
 /* Verify that the Bluetooth stack has no remaining bonds. */
@@ -127,11 +132,29 @@ recover_advertising:
 }
 
 static void run_confirmed_action(struct k_work *work) {
-    if (zaf_feedback_protected_active()) {
-        k_work_reschedule(
-            k_work_delayable_from_work(work), K_MSEC(10)
-        );
+    if (k_uptime_get() >= pending_deadline) {
+        LOG_ERR("Confirmation expired, action cancelled");
+        atomic_clear(&action_pending);
         return;
+    }
+    if (zaf_feedback_protected_active()) {
+        if (k_work_reschedule(k_work_delayable_from_work(work), K_MSEC(10)) < 0) {
+            atomic_clear(&action_pending);
+        }
+        return;
+    }
+
+    /* Finish delayed preference saves before soft-off or a reset.
+     * The clear-all path writes its own profile selection. */
+    if (pending_action == 0 || pending_action == 1) {
+        int led = tb_flush_led();
+        int rate = tb_flush_rate();
+        int ble = pending_action == 0 ? tb_flush_ble() : 0;
+        if (led < 0 || rate < 0 || ble < 0) {
+            LOG_ERR("Settings save failed, action cancelled");
+            atomic_clear(&action_pending);
+            return;
+        }
     }
 
     switch (pending_action) {
@@ -235,7 +258,7 @@ static int device_confirmation_pressed(
         return duration;
     }
 
-    /* A zero duration means LED feedback has been disabled. */
+    pending_deadline = k_uptime_get() + duration + 1000;
     int ret = k_work_reschedule(
         &device_confirmation_work,
         K_MSEC(duration)

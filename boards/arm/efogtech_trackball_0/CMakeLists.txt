@@ -52,3 +52,4 @@ if(TARGET app AND EXISTS "${trackball_accel_shell}")
         APPEND PROPERTY COMPILE_OPTIONS -Os
     )
 endif()
+include("${CMAKE_CURRENT_LIST_DIR}/v2/overlay.cmake")
