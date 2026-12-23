@@ -1,4 +1,4 @@
-"""Run python3 trackball_memory.py in the Codespace root, then follow the printed instructions."""
+"""Run python3 trackball_memory_v2.py in the Codespace root, then follow the printed instructions."""
 from pathlib import Path
 import subprocess as sp, sys, re, json, os, collections, time
 
@@ -8,7 +8,7 @@ REPO='crime-mastr-gogo/15-button-configuration'
 BOARD=Path('boards/arm/efogtech_trackball_0')
 CMAKE=BOARD/'CMakeLists.txt'
 PROBE=BOARD/'memory_report.py'
-OUT=Path('trackball-memory.txt')
+OUT=Path('trackball-memory-v2.txt')
 PREFIX='TBV2_MEM|'
 HOOK=r'''
 # Diagnostic branch only. Read the finished ELF without changing compiler flags.
@@ -32,11 +32,12 @@ def measure(path,nm):
     lines=['BEGIN', 'Revision '+os.environ.get('GITHUB_SHA','local')]
     directory=elf.parent
     conf=(directory/'.config').read_text()
-    wanted=r'CONFIG_(?:USB_CDC_ACM_LOG_LEVEL_OFF|SHELL_PRINTF_BUFF_SIZE|SHELL_METAKEYS|DEBUG_INFO|SIZE_OPTIMIZATIONS|SPEED_OPTIMIZATIONS|LOG_MAX_LEVEL|NVS_LOOKUP_CACHE_SIZE|BT_MAX_CONN|BT_MAX_PAIRED|HEAP_MEM_POOL_SIZE|.*STACK_SIZE|ZMK_SHELL_RELAY_OVERFLOW_HEAP_SIZE|ZMK_RUNTIME_CONFIG_MAX_PARAMS|ZMK_RUNTIME_CONFIG_MAX_CACHED_VALUES|ZMK_SETTINGS_SAVE_DEBOUNCE|ZIP_RRL_SETTINGS_SAVE_DELAY)'
+    wanted=r'CONFIG_(?:LOG_BUFFER_SIZE|LOG_MODE_DEFERRED|ZMK_USB_LOGGING|USB_CDC_ACM_RINGBUF_SIZE|BT_CONN_TX_MAX|USB_CDC_ACM_LOG_LEVEL_OFF|SHELL_PRINTF_BUFF_SIZE|SHELL_METAKEYS|DEBUG_INFO|SIZE_OPTIMIZATIONS|SPEED_OPTIMIZATIONS|LOG_MAX_LEVEL|NVS_LOOKUP_CACHE_SIZE|BT_MAX_CONN|BT_MAX_PAIRED|HEAP_MEM_POOL_SIZE|.*STACK_SIZE|ZMK_SHELL_RELAY_OVERFLOW_HEAP_SIZE|ZMK_RUNTIME_CONFIG_MAX_PARAMS|ZMK_RUNTIME_CONFIG_MAX_CACHED_VALUES|ZMK_SETTINGS_SAVE_DEBOUNCE|ZIP_RRL_SETTINGS_SAVE_DELAY)'
     lines+=['Effective build settings']
     for line in conf.splitlines():
         if re.fullmatch(wanted+r'=(?:[yn]|[0-9]+|0x[0-9a-fA-F]+)',line) or re.fullmatch('# '+wanted+' is not set',line): lines.append(line)
     rows=[]
+    buffers=[]
     for line in run(nm or 'arm-zephyr-eabi-nm','-S','--size-sort','--defined-only',elf).splitlines():
         parts=line.split()
         if len(parts)!=4: continue
@@ -47,6 +48,8 @@ def measure(path,nm):
         if 0x1000<=ident<0x6c000:region='FLASH'
         elif 0x20000000<=ident<0x20020000:region='RAM'
         else: continue
+        if name=="buf32" or name.startswith("buf32."):
+            buffers.append((ident,int(size,16)))
         rows.append((int(size,16),region,kind,name))
     for region in ('FLASH','RAM'):
         ranked=sorted([x for x in rows if x[1]==region],reverse=True)
@@ -61,20 +64,36 @@ def measure(path,nm):
     if mp:
         text=mp.read_text(errors='replace').split('Linker script and memory map')[-1]
         totals=collections.Counter()
+        owners=set()
+        inputs=0
         for line in text.splitlines():
-            m=re.match(r'^\s+(?:\S+\s+)?(0x[\da-fA-F]+)\s+(0x[\da-fA-F]+)\s+(.+?\.o\)?)\s*$',line)
+            # GNU ld emits input sections on a single line or on the following line.
+            m=re.match(r'^\s+(?:\S+\s+)?(0x[\da-fA-F]+)\s+(0x[\da-fA-F]+)\s+(.+?\.(?:obj|o)\)?)\s*$',line)
             if not m:continue
             a,n=int(m[1],16),int(m[2],16)
-            if not n: continue
+            if not n:continue
             if 0x1000<=a<0x6c000:region='FLASH'
             elif 0x20000000<=a<0x20020000:region='RAM'
             else:continue
-            name=m[3].split('/')[-1]
-            if re.fullmatch(r'[A-Za-z0-9_.()+-]+',name):totals[region,name]+=n
-        lines.append('Map input sections grouped by object basename, approximate bytes')
+            label=m[3].replace(chr(92),'/')
+            ar,_,obj=label.partition('(')
+            name=ar.split('/')[-1]
+            if obj:name+='('+obj.split('/')[-1]
+            if not re.fullmatch(r'[A-Za-z0-9_.()+-]+',name):continue
+            totals[region,name]+=n
+            inputs+=1
+            for start,size in buffers:
+                if a<=start and start+size<=a+n:
+                    owners.add(f'buf32 {size} bytes in {name}')
+        lines+=sorted(owners) or ['buf32 owner unresolved']
+        lines.append('Recognised map input sections '+str(inputs))
+        for region,baseline in [('FLASH',423008),('RAM',123688)]:
+            value=sum(n for (r,_),n in totals.items() if r==region)
+            lines.append(f'{region} mapped object bytes {value}, compared with {baseline} baseline')
+            if value<baseline*0.8 or value>baseline*1.05:lines.append('WARNING: incomplete or overlapping map coverage for '+region)
+        lines.append('Object bytes by runtime address. Excludes padding and load copies of RAM data.')
         for (region,name),n in sorted(totals.items(),key=lambda x:(x[0][0],-x[1])):
             lines.append(f'{region} {n:7} {name}')
-        if not totals:lines.append('No recognised object rows')
     else:lines.append('Final map unavailable. Use symbol rankings.')
     lines.append('END')
     for line in lines:print(PREFIX+line,flush=True)
@@ -82,16 +101,15 @@ def measure(path,nm):
 def install():
     check(CMAKE.exists(),'Run from the configuration repository root.')
     check(not run('git','status','--porcelain','--untracked-files=no'),'Tracked changes present.')
-    for ref in ('HEAD','main','trackball-tested-0212739','firmware-v2-refactor'):
-        check(run('git','rev-parse',ref+'^{commit}')==BASE,ref+' differs from tested firmware.')
-    check(not PROBE.exists() and 'trackball_memory_report' not in CMAKE.read_text(),'Diagnostic files already exist.')
-    run('git','switch','-c',BRANCH,BASE)
+    check(run('git','branch','--show-current')==BRANCH,'Switch to '+BRANCH+' first.')
+    check(run('git','rev-parse','HEAD')=='5638a2853bed5be2161e47392e1d5a17fd7b49af','Expected original diagnostic commit 5638a28. If already updated use --collect.')
+    check(PROBE.is_file() and 'trackball_memory_report' in CMAKE.read_text(),'Missing diagnostic hook.')
+    check(not OUT.exists(),'Output already exists.')
     PROBE.write_bytes(Path(__file__).read_bytes())
-    with CMAKE.open('a') as f: f.write(HOOK)
-    run('git','add','--',CMAKE,PROBE)
+    run('git','add','--',PROBE)
     run('git','diff','--cached','--check')
-    print(run('git','commit','-m','Diagnostic only: rank linked flash and RAM use','--',CMAKE,PROBE))
-    print('Local diagnostic commit ready. No firmware settings changed.')
+    print(run('git','commit','-m','Diagnostic only: attribute Zephyr objects and verify logging buffer','--',PROBE))
+    print('Only the memory reporting script changed.')
 
 def collect():
     sha=run('git','rev-parse',BRANCH)
@@ -100,7 +118,7 @@ def collect():
         jobs=json.loads(gh('list','--workflow','build.yml','--branch',BRANCH,'--commit',sha,'--json','databaseId,url,status,conclusion'))
         if jobs:break
         time.sleep(4)
-    check(jobs,'Build not found. Retry python3 trackball_memory.py --collect after the build starts.')
+    check(jobs,'Build not found. Retry python3 trackball_memory_v2.py --collect after the build starts.')
     job=jobs[0]
     print(job['url'],flush=True)
     ident=str(job['databaseId'])
