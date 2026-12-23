@@ -235,14 +235,24 @@ static void vibration_transition_finish(void) {
     atomic_clear(&vibration_transition_pending);
 }
 
+static int64_t vibration_deadline;
+
+static void finish_interrupted_vibration(void) {
+    zaf_feedback_set_enabled(false);
+    if (!turn_off_after_transition) {
+        zaf_feedback_set_enabled(true);
+    }
+    vibration_transition_finish();
+}
+
 static void vibration_transition_complete(struct k_work *work) {
     if (zaf_feedback_protected_active()) {
-        k_work_reschedule(
-            k_work_delayable_from_work(work), K_MSEC(10)
-        );
+        if (k_uptime_get() >= vibration_deadline ||
+            k_work_reschedule(k_work_delayable_from_work(work), K_MSEC(10)) < 0) {
+            finish_interrupted_vibration();
+        }
         return;
     }
-
     vibration_transition_finish();
 }
 
@@ -304,13 +314,14 @@ static int vibration_pressed(
         return ZMK_BEHAVIOR_OPAQUE;
     }
 
+    vibration_deadline = k_uptime_get() + duration + 1000;
     int ret = k_work_reschedule(
         &vibration_transition_work,
         K_MSEC(duration)
     );
 
     if (ret < 0) {
-        atomic_clear(&vibration_transition_pending);
+        finish_interrupted_vibration();
         return ret;
     }
 

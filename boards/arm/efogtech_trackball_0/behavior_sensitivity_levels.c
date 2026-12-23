@@ -167,19 +167,6 @@ struct sensitivity_action_config {
 };
 
 static void report_sensitivity_change(uint8_t action) {
-    if (action == 5 || action == 6) {
-        static const enum trackball_led_color colors[] = {
-            TRACKBALL_LED_YELLOW
-        };
-
-        (void)trackball_led_pulses(
-            colors, 1, 100, 0,
-            ZAF_REPORT_FADE_NONE, false, 1, 75
-        );
-
-        return;
-    }
-
     if (action == 4) {
         const enum trackball_led_color colors[] = {
             TRACKBALL_LED_BLUE,
@@ -194,7 +181,8 @@ static void report_sensitivity_change(uint8_t action) {
         );
     } else {
         const enum trackball_led_color colors[] = {
-            action < 2 ? TRACKBALL_LED_BLUE : TRACKBALL_LED_GREEN
+            action < 2 ? TRACKBALL_LED_BLUE :
+            action < 4 ? TRACKBALL_LED_GREEN : TRACKBALL_LED_YELLOW
         };
 
         (void)trackball_led_pulses(
