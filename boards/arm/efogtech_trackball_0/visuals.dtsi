@@ -142,7 +142,7 @@
 			label = "Idle";
 			event-type = "idle";
 			colors = [00 00 00];
-			animation = "flash";
+			animation = "solid";
 			headless;
 		};
 

@@ -43,6 +43,9 @@ static void check_remaining_bond(
 }
 
 /* Clear Bluetooth data without erasing other device settings. */
+/* Internal ZMK e324927d API. Recheck when updating the ZMK pin. */
+extern int update_advertising(void);
+
 static void clear_bluetooth_and_restart(void) {
     int ret;
 
@@ -54,7 +57,7 @@ static void clear_bluetooth_and_restart(void) {
 
     if (ret < 0) {
         LOG_ERR("Bluetooth unpair failed: %d", ret);
-        return;
+        goto recover_advertising;
     }
 
     /* Clear ZMK profile records and select the first BLE profile. */
@@ -73,7 +76,7 @@ static void clear_bluetooth_and_restart(void) {
 
     if (remaining) {
         LOG_ERR("Bluetooth bonds remain after reset");
-        return;
+        goto recover_advertising;
     }
 
     /* Remove persistent Bluetooth profile records. */
@@ -82,7 +85,7 @@ static void clear_bluetooth_and_restart(void) {
 
         if (!zmk_ble_profile_is_open(i)) {
             LOG_ERR("Bluetooth profile not cleared: %u", i);
-            return;
+            goto recover_advertising;
         }
 
         snprintf(key, sizeof(key), "ble/profiles/%u", i);
@@ -91,7 +94,7 @@ static void clear_bluetooth_and_restart(void) {
 
         if (ret < 0 && ret != -ENOENT) {
             LOG_ERR("Bluetooth profile deletion failed: %d", ret);
-            return;
+            goto recover_advertising;
         }
     }
 
@@ -108,11 +111,19 @@ static void clear_bluetooth_and_restart(void) {
 
     if (ret < 0) {
         LOG_ERR("Bluetooth profile save failed: %d", ret);
-        return;
+        goto recover_advertising;
     }
 
     /* Restart with a clean Bluetooth stack. */
     sys_reboot(SYS_REBOOT_COLD);
+    return;
+
+recover_advertising:
+    /* Re-evaluate advertising for the current connection and radio owner.
+     * Do not repeat unpairing, select another host, or reboot on failure. */
+    if (update_advertising() < 0) {
+        LOG_ERR("Could not restore Bluetooth advertising after cleanup failure");
+    }
 }
 
 static void run_confirmed_action(struct k_work *work) {

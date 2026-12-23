@@ -83,7 +83,11 @@ static int scroll_mode_pressed(
         return ret;
     }
 
+    /* Drop fractional detents from the old mode on every endpoint. */
+    k_spinlock_key_t mode_key = k_spin_lock(&scroll_lock);
+    memset(remainders, 0, sizeof(remainders));
     atomic_set(&high_res, next);
+    k_spin_unlock(&scroll_lock, mode_key);
 
     (void)trackball_report_scroll_mode(next != 0);
 
