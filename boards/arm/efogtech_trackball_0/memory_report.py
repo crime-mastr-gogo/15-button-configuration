@@ -8,7 +8,7 @@ REPO='crime-mastr-gogo/15-button-configuration'
 BOARD=Path('boards/arm/efogtech_trackball_0')
 CMAKE=BOARD/'CMakeLists.txt'
 PROBE=BOARD/'memory_report.py'
-OUT=Path('trackball-memory-v2.txt')
+OUT=Path('trackball-memory-4k.txt')
 PREFIX='TBV2_MEM|'
 HOOK=r'''
 # Diagnostic branch only. Read the finished ELF without changing compiler flags.
@@ -26,6 +26,49 @@ def run(*args):
 
 def check(cond,msg):
     if not cond: raise SystemExit('Stopped. '+msg)
+
+
+def allocated_sections(elf):
+    # ELF32 little-endian section table for the Cortex-M image.
+    import struct
+    raw=elf.read_bytes()
+    if raw[:6]!=b'\x7fELF\x01\x01':
+        raise ValueError('Expected a little-endian 32-bit ELF')
+    off=struct.unpack_from('<I',raw,32)[0]
+    stride,num,names=struct.unpack_from('<HHH',raw,46)
+    table=[struct.unpack_from('<10I',raw,off+i*stride) for i in range(num)]
+    base=table[names][4]
+    alloc={}
+    for name,kind,flags,addr,pos,size,*rest in table:
+        if flags & 2 and size:
+            label=raw[base+name:raw.index(b'\0',base+name)].decode()
+            alloc.setdefault(label,[]).append((addr,addr+size))
+    return alloc
+
+def linked_inputs(text,elf):
+    # A debug section can have addresses inside the flash address range.
+    # Match the final ELF output section AND the address, then exclude duplicates.
+    alloc=allocated_sections(elf)
+    current=[]
+    views=[(0x1000,0x6c000,bytearray(0x6b000)),
+           (0x20000000,0x20020000,bytearray(0x20000))]
+    for line in text.splitlines():
+        if not line.strip():continue
+        if not line[0].isspace():
+            current=alloc.get(line.split()[0],[])
+            continue
+        if not current:continue
+        m=re.match(r'^\s+(?:\S+\s+)?(0x[\da-fA-F]+)\s+(0x[\da-fA-F]+)\s+(.+?\.(?:obj|o)\)?)\s*$',line)
+        if not m:continue
+        a,n=int(m[1],16),int(m[2],16)
+        if not n or not any(lo<=a and a+n<=hi for lo,hi in current):continue
+        for lo,hi,used in views:
+            if lo<=a and a+n<=hi:
+                i=a-lo
+                if any(used[i:i+n]):break
+                used[i:i+n]=b'\x01'*n
+                yield line
+                break
 
 def measure(path,nm):
     elf=Path(path)
@@ -66,7 +109,7 @@ def measure(path,nm):
         totals=collections.Counter()
         owners=set()
         inputs=0
-        for line in text.splitlines():
+        for line in linked_inputs(text,elf):
             # GNU ld emits input sections on a single line or on the following line.
             m=re.match(r'^\s+(?:\S+\s+)?(0x[\da-fA-F]+)\s+(0x[\da-fA-F]+)\s+(.+?\.(?:obj|o)\)?)\s*$',line)
             if not m:continue
@@ -87,9 +130,9 @@ def measure(path,nm):
                     owners.add(f'buf32 {size} bytes in {name}')
         lines+=sorted(owners) or ['buf32 owner unresolved']
         lines.append('Recognised map input sections '+str(inputs))
-        for region,baseline in [('FLASH',423008),('RAM',123688)]:
+        for region,baseline in [('FLASH',423008),('RAM',119592)]:
             value=sum(n for (r,_),n in totals.items() if r==region)
-            lines.append(f'{region} mapped object bytes {value}, compared with {baseline} baseline')
+            lines.append(f'{region} mapped object bytes {value}, compared with {baseline} estimated region use')
             if value<baseline*0.8 or value>baseline*1.05:lines.append('WARNING: incomplete or overlapping map coverage for '+region)
         lines.append('Object bytes by runtime address. Excludes padding and load copies of RAM data.')
         for (region,name),n in sorted(totals.items(),key=lambda x:(x[0][0],-x[1])):
