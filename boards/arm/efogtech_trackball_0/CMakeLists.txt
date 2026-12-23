@@ -52,3 +52,12 @@ if(TARGET app AND EXISTS "${trackball_accel_shell}")
         APPEND PROPERTY COMPILE_OPTIONS -Os
     )
 endif()
+
+# Diagnostic branch only. Read the finished ELF without changing compiler flags.
+if("$ENV{GITHUB_REF}" STREQUAL "refs/heads/diagnostic-v2-memory")
+    add_custom_target(trackball_memory_report ALL
+        COMMAND python3 "${CMAKE_CURRENT_LIST_DIR}/memory_report.py"
+            --measure "${CMAKE_BINARY_DIR}/zephyr/zmk.elf" "${CMAKE_NM}"
+        DEPENDS "${CMAKE_BINARY_DIR}/zephyr/zmk.elf"
+        VERBATIM)
+endif()
