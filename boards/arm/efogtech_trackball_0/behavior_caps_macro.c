@@ -4,6 +4,7 @@
 #include <zephyr/sys/util.h>
 #include <drivers/behavior.h>
 #include <zmk/behavior.h>
+#include "trackball_drag_lock.h"
 #include <zmk/hid_indicators.h>
 #include <dt-bindings/zmk/hid_usage.h>
 
@@ -20,6 +21,12 @@ static int caps_macro_pressed(
         zmk_behavior_get_binding(binding->behavior_dev);
 
     const struct caps_macro_config *cfg = dev->config;
+
+    /* Cancel only when the macro actually runs. Never type after a failed release. */
+    int ret = trackball_drag_lock_cancel();
+    if (ret < 0) {
+        return ret;
+    }
 
     bool caps_on =
         (zmk_hid_indicators_get_current_profile() &

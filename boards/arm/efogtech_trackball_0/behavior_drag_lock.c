@@ -1,6 +1,7 @@
 #define DT_DRV_COMPAT zmk_behavior_drag_lock
 
 #include <stdbool.h>
+#include <errno.h>
 #include <stdint.h>
 #include <zephyr/device.h>
 #include <zephyr/kernel.h>
@@ -16,6 +17,9 @@
 #include <zmk/behavior.h>
 #include <dt-bindings/zmk/pointing.h>
 #include "trackball_led_feedback.h"
+#include "trackball_drag_lock.h"
+
+enum { TRACKBALL_FINE_CURSOR_LAYER = 4 };
 
 struct drag_lock_data {
     bool active;
@@ -132,14 +136,15 @@ static bool drag_lock_endpoint_available(void) {
 }
 
 /* Release only the mouse-button press owned by Drag Lock. */
-static void drag_lock_cancel(void) {
+int trackball_drag_lock_cancel(void) {
     const struct device *dev =
         DEVICE_DT_GET(DT_NODELABEL(drag_lock));
 
     if (!device_is_ready(dev)) {
-        return;
+        return -ENODEV;
     }
 
+    int ret = 0;
     struct drag_lock_data *data = dev->data;
 
     k_mutex_lock(&trackball_drag_lock_mutex, K_FOREVER);
@@ -150,7 +155,7 @@ static void drag_lock_cancel(void) {
 
         event.timestamp = k_uptime_get();
 
-        int ret = zmk_behavior_invoke_binding(
+        ret = zmk_behavior_invoke_binding(
             &left_click, event, false
         );
 
@@ -161,21 +166,18 @@ static void drag_lock_cancel(void) {
     }
 
     k_mutex_unlock(&trackball_drag_lock_mutex);
+    return ret;
 }
 
-/*
- * Usage Settings and Device Control contain profile switching,
- * Bluetooth clearing and power-off operations.
- * Cancel before these operations change the endpoint.
- */
 static int drag_lock_event_listener(const zmk_event_t *eh) {
     const struct zmk_layer_state_changed *layer =
         as_zmk_layer_state_changed(eh);
 
-    if (layer && layer->state &&
-        (layer->layer == 1 || layer->layer == 2)) {
+    /* Preserve precision dragging. Returning to default is not a new hold. */
+    if (layer && layer->state && layer->layer != 0 &&
+        layer->layer != TRACKBALL_FINE_CURSOR_LAYER) {
 
-        drag_lock_cancel();
+        (void)trackball_drag_lock_cancel();
         return ZMK_EV_EVENT_BUBBLE;
     }
 
@@ -183,12 +185,12 @@ static int drag_lock_event_listener(const zmk_event_t *eh) {
         as_zmk_activity_state_changed(eh);
 
     if (activity && activity->state != ZMK_ACTIVITY_ACTIVE) {
-        drag_lock_cancel();
+        (void)trackball_drag_lock_cancel();
         return ZMK_EV_EVENT_BUBBLE;
     }
 
     if (as_zmk_endpoint_changed(eh)) {
-        drag_lock_cancel();
+        (void)trackball_drag_lock_cancel();
         return ZMK_EV_EVENT_BUBBLE;
     }
 
@@ -200,7 +202,7 @@ static int drag_lock_event_listener(const zmk_event_t *eh) {
             !zmk_ble_radio_yielded() &&
             !zmk_ble_profile_is_connected(ep.ble.profile_index)) {
 
-            drag_lock_cancel();
+            (void)trackball_drag_lock_cancel();
         }
     }
 
