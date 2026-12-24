@@ -2,11 +2,14 @@
 get_filename_component(tb_root "${ZEPHYR_BASE}/.." ABSOLUTE)
 set(tb_out "${CMAKE_BINARY_DIR}/trackball_v2")
 set(tb_sources
+    zmk/app/src/physical_layouts.c
+    zmk/app/src/keymap.c
     zmk/app/src/ble.c
     zmk/app/src/pointing/input_listener.c
     zmk-report-rate-limit/src/pointing/input_processor_report_rate_limit.c
     zmk-adaptive-feedback/src/adaptive_feedback.c)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/guard.inc"
     "${CMAKE_CURRENT_LIST_DIR}/prepare.py" "${CMAKE_CURRENT_LIST_DIR}/motion.inc")
 execute_process(COMMAND python3 "${CMAKE_CURRENT_LIST_DIR}/prepare.py"
     "${tb_root}" "${tb_out}" RESULT_VARIABLE tb_rc)

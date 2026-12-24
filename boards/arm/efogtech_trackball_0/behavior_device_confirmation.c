@@ -193,6 +193,11 @@ static int device_confirmation_pressed(
 
     const struct device_confirmation_config *cfg = dev->config;
 
+    extern bool tb_take_hold(unsigned int button);
+    static const uint8_t buttons[] = {9, 12, 13};
+    if (cfg->action >= ARRAY_SIZE(buttons) || !tb_take_hold(buttons[cfg->action])) {
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
     if (zaf_feedback_protected_active() ||
         !atomic_cas(&action_pending, 0, 1)) {
         return ZMK_BEHAVIOR_OPAQUE;

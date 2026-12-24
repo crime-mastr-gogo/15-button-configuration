@@ -94,9 +94,36 @@ def listener(s):
         }
         if (data->mouse.wheel_data.mode''')
 
+def scan(s):
+    marker='static void zmk_physical_layout_kscan_callback(const struct device *dev, uint32_t row,'
+    s=edit(s,marker,Path(__file__).with_name('guard.inc').read_text()+'\n'+marker)
+    return edit(s,'    struct zmk_kscan_event ev = {','''    if (column == 0) tb_scan(row, pressed);
+    struct zmk_kscan_event ev = {''')
+
+def keys(s):
+    marker='static inline int set_layer_state('
+    s=edit(s,marker,'''extern bool tb_layer_live(unsigned int layer);
+extern void tb_layer_edge(unsigned int layer, bool state);
+
+'''+marker)
+    s=edit(s,'        ret = raise_layer_state_changed(layer_id, state);','''        tb_layer_edge(layer_id, state);
+        ret = raise_layer_state_changed(layer_id, state);''')
+    s=edit(s,'    return zmk_keymap_layer_active_with_state(layer, _zmk_keymap_layer_state);',
+           '''    return tb_layer_live(layer) &&
+           zmk_keymap_layer_active_with_state(layer, _zmk_keymap_layer_state);''')
+    return edit(s,'        zmk_keymap_active_behavior_layer[position] = _zmk_keymap_layer_state;', '''        /* Only filter new presses. Releases use the saved dispatch map. */
+        zmk_keymap_layers_state_t held = _zmk_keymap_layer_state;
+        for (unsigned int id = 1; id <= 8; id++) {
+            if ((held & BIT(id)) && !tb_layer_live(id)) held &= ~BIT(id);
+        }
+        zmk_keymap_active_behavior_layer[position] = held;''')
+
+
 def main(root,out):
     out.mkdir(exist_ok=True,parents=True)
     for name,transform in [
+        ('zmk/app/src/physical_layouts.c',scan),
+        ('zmk/app/src/keymap.c',keys),
         ('zmk/app/src/ble.c', bluetooth),
         ('zmk/app/src/pointing/input_listener.c',listener),
         ('zmk-report-rate-limit/src/pointing/input_processor_report_rate_limit.c',rate),

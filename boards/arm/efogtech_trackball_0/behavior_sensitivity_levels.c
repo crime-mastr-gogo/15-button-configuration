@@ -201,6 +201,10 @@ static int sensitivity_pressed(
 
     const struct sensitivity_action_config *cfg = dev->config;
 
+    extern bool tb_take_hold(unsigned int button);
+    if (cfg->action == 4 && !tb_take_hold(14)) {
+        return ZMK_BEHAVIOR_OPAQUE;
+    }
     struct sensitivity_selection next = selected;
 
     switch (cfg->action) {
