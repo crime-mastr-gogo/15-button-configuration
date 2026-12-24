@@ -1,4 +1,4 @@
-"""Prepare build-only source copies for the four pinned dependencies."""
+"""Prepare build-only source copies for the pinned dependencies."""
 import sys
 from pathlib import Path
 
@@ -119,12 +119,87 @@ extern void tb_layer_edge(unsigned int layer, bool state);
         zmk_keymap_active_behavior_layer[position] = held;''')
 
 
+def recover(s):
+    s=bluetooth(s)
+    marker='int zmk_ble_adv_stop(void) {'
+    s=edit(s,marker,Path(__file__).with_name('recovery.inc').read_text()+'\n'+marker+'\n    tb_adv_cancel();')
+    s=edit(s,'int update_advertising(void) {','static int tb_update_once(void) {')
+    marker='static void update_advertising_callback('
+    s=edit(s,marker,'''int update_advertising(void) {
+    int err = tb_update_once();
+    if (err && !zmk_ble_radio_yielded() && !zmk_ble_active_profile_is_connected()) {
+        tb_adv_request();
+    }
+    return err;
+}
+
+'''+marker)
+    s=edit(s,'''    ble_save_profile();
+
+    update_advertising();
+
+    raise_profile_changed_event();''','''    ble_save_profile();
+
+    tb_adv_cancel();
+    int adv_err = update_advertising();
+    if (!adv_err && !zmk_ble_active_profile_is_connected()) tb_adv_request();
+    if (adv_err) LOG_ERR("Profile %u advertising failed (%d)", index, adv_err);
+    /* Selection succeeded even if advertising must be retried. */
+    raise_profile_changed_event();''')
+    return s
+
+def dongle(s):
+    s=edit(s,'static volatile bool esb_active;', '''static volatile bool esb_active;
+static volatile bool tb_radio_transition;''')
+    s=edit(s,'    return esb_active || zmk_ble_active_profile_index()', '    return tb_radio_transition || esb_active || zmk_ble_active_profile_index()')
+    s=edit(s,'''        if (cmd == ESB_CMD_ACTIVATE || cmd == ESB_CMD_ACTIVATE_BOOT) {''','''        /* Every queued command is a wake-up. Drop obsolete transitions. */
+        const bool want = zmk_ble_active_profile_index() == ZMK_BLE_PROFILE_COUNT - 1;
+        if (want == esb_active) continue;
+        if (want) {
+            tb_radio_transition = true;
+            if (zmk_ble_active_profile_index() != ZMK_BLE_PROFILE_COUNT - 1) {
+                tb_radio_transition = false;
+                extern int update_advertising(void);
+                (void)update_advertising();
+                continue;
+            }
+            if (cmd != ESB_CMD_ACTIVATE_BOOT) cmd = ESB_CMD_ACTIVATE;''')
+    s=edit(s,'            esb_active = true;', '''            esb_active = true;
+            tb_radio_transition = false;''')
+    s=edit(s,'        } else if (cmd == ESB_CMD_DEACTIVATE) {','''        } else {
+            tb_radio_transition = true;''')
+    s=edit(s,'            zmk_ble_set_device_name((char *)CONFIG_BT_DEVICE_NAME);','''            tb_radio_transition = false;
+            if (zmk_ble_set_device_name((char *)CONFIG_BT_DEVICE_NAME) < 0) {
+                extern int update_advertising(void);
+                (void)update_advertising();
+            }''')
+    a=s.index('    if (should_be_active && !esb_active) {')
+    b=s.index('    return ZMK_EV_EVENT_BUBBLE;',a)
+    return s[:a]+'''    /* A selection can change before the previous command has finished.
+     * A full queue already contains a wake-up for the latest selection. */
+    const int cmd = should_be_active ? ESB_CMD_ACTIVATE : ESB_CMD_DEACTIVATE;
+    (void)k_msgq_put(&esb_ctrl_msgq, &cmd, K_NO_WAIT);
+
+'''+s[b:]
+
+def shell_adv(s):
+    return edit(s,'''    LOG_DBG("adv timeout");
+    adv_stop();''','''    LOG_DBG("adv timeout");
+    if (!zmk_ble_radio_yielded()) {
+        extern int update_advertising(void);
+        (void)zmk_ble_adv_stop();
+        (void)update_advertising();
+    }''')
+
+
 def main(root,out):
     out.mkdir(exist_ok=True,parents=True)
     for name,transform in [
+        ('zmk-esb-endpoint/src/esb/esb_endpoint.c',dongle),
+        ('zmk-ble-shell/src/behaviors/behavior_ble_shell_adv.c',shell_adv),
         ('zmk/app/src/physical_layouts.c',scan),
         ('zmk/app/src/keymap.c',keys),
-        ('zmk/app/src/ble.c', bluetooth),
+        ('zmk/app/src/ble.c', recover),
         ('zmk/app/src/pointing/input_listener.c',listener),
         ('zmk-report-rate-limit/src/pointing/input_processor_report_rate_limit.c',rate),
         ('zmk-adaptive-feedback/src/adaptive_feedback.c',feedback)]:
