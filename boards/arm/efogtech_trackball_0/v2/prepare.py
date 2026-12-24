@@ -97,7 +97,9 @@ def listener(s):
 def scan(s):
     marker='static void zmk_physical_layout_kscan_callback(const struct device *dev, uint32_t row,'
     s=edit(s,marker,Path(__file__).with_name('guard.inc').read_text()+'\n'+marker)
-    return edit(s,'    struct zmk_kscan_event ev = {','''    if (column == 0) tb_scan(row, pressed);
+    return edit(s,'    struct zmk_kscan_event ev = {','''    int32_t pos = zmk_matrix_transform_row_column_to_position(
+        active->matrix_transform, row, column);
+    if (pos >= 0) tb_scan((unsigned int)pos, pressed);
     struct zmk_kscan_event ev = {''')
 
 def keys(s):
