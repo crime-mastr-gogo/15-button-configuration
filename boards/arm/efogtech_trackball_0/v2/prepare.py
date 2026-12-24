@@ -194,9 +194,55 @@ def shell_adv(s):
     }''')
 
 
+
+def sleep_probe(s):
+    marker='static uint32_t activity_last_uptime;'
+    s=edit(s,marker,marker+'''
+#include <zephyr/sys/atomic.h>
+#include <zephyr/sys/util.h>
+BUILD_ASSERT(IS_ENABLED(CONFIG_ZMK_SLEEP), "Deep sleep disabled");
+BUILD_ASSERT(CONFIG_ZMK_IDLE_TIMEOUT == 300000 && CONFIG_ZMK_IDLE_SLEEP_TIMEOUT == 900000,
+             "Unexpected effective idle or sleep time");
+
+enum { TB_ARMED, TB_IDLE, TB_INPUT, TB_USB, TB_SUSPEND_ERROR, TB_ATTEMPT };
+static atomic_t tb_flags;
+static atomic_t tb_started;
+
+unsigned int tb_probe_read(void);
+unsigned int tb_probe_read(void) {
+    uint32_t now = k_uptime_get_32();
+    atomic_set(&tb_started, (atomic_val_t)now);
+    atomic_val_t old = atomic_set(&tb_flags, BIT(TB_ARMED));
+    if (!(old & BIT(TB_ARMED))) return now < 30000U ? 0 : 1;
+    if (old & BIT(TB_SUSPEND_ERROR)) return 2;
+    if (old & BIT(TB_USB)) return 3;
+    if (old & BIT(TB_ATTEMPT)) return 4;
+    if (old & BIT(TB_INPUT)) return 5;
+    if (old & BIT(TB_IDLE)) return 6;
+    return 7;
+}
+''')
+    s=edit(s,'    activity_last_uptime = k_uptime_get();\n\n    return set_state', '''    uint32_t elapsed = k_uptime_get_32() - (uint32_t)atomic_get(&tb_started);
+    /* Ignore the initial button releases and the final status request. */
+    if (atomic_test_bit(&tb_flags, TB_ARMED) && elapsed >= 5000U && elapsed < 900000U)
+        atomic_set_bit(&tb_flags, TB_INPUT);
+    activity_last_uptime = k_uptime_get();
+
+    return set_state''')
+    s=edit(s,'    if (inactive_time > MAX_SLEEP_MS && !is_usb_power_present()) {','''    bool tb_due = inactive_time > MAX_SLEEP_MS;
+    bool tb_blocked = tb_due && is_usb_power_present();
+    if (tb_blocked) atomic_set_bit(&tb_flags, TB_USB);
+    if (tb_due && !tb_blocked) {
+        atomic_set_bit(&tb_flags, TB_ATTEMPT);''')
+    s=edit(s,'            zmk_pm_resume_devices();','''            atomic_set_bit(&tb_flags, TB_SUSPEND_ERROR);
+            zmk_pm_resume_devices();''')
+    return edit(s,'            set_state(ZMK_ACTIVITY_IDLE);','''            atomic_set_bit(&tb_flags, TB_IDLE);
+            set_state(ZMK_ACTIVITY_IDLE);''')
+
 def main(root,out):
     out.mkdir(exist_ok=True,parents=True)
     for name,transform in [
+        ('zmk/app/src/activity.c',sleep_probe),
         ('zmk-esb-endpoint/src/esb/esb_endpoint.c',dongle),
         ('zmk-ble-shell/src/behaviors/behavior_ble_shell_adv.c',shell_adv),
         ('zmk/app/src/physical_layouts.c',scan),

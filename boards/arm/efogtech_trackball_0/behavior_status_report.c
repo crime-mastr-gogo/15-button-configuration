@@ -21,7 +21,6 @@ extern uint8_t trackball_get_drag_level(void);
 
 static const struct zaf_rgb blue = {0, 102, 255};
 static const struct zaf_rgb green = {0, 255, 0};
-static const struct zaf_rgb amber = {255, 153, 0};
 static const struct zaf_rgb red = {255, 0, 0};
 
 /* Long and short pulse timings. */
@@ -116,17 +115,16 @@ static int report_level(struct zaf_rgb color, uint8_t level) {
     return report_count(color, level / 5U, level % 5U);
 }
 
+/* Temporary battery shortcut override. Each query starts a new trial. */
+extern unsigned int tb_probe_read(void);
 static int report_battery(void) {
-    uint8_t battery = zmk_battery_state_of_charge();
-
-    if (battery > 100) {
-        battery = 100;
-    }
-
-    /* Round to the nearest 5 percent. */
-    uint8_t units = (battery + 2U) / 5U;
-
-    return report_count(amber, units / 5U, units % 5U);
+    static const struct zaf_rgb colors[] = {
+        {0,102,255}, {0,102,255}, {255,0,0}, {255,153,0},
+        {0,255,255}, {255,0,255}, {255,255,255}, {0,255,0}
+    };
+    static const uint16_t intervals[] = {600, 300, 600};
+    unsigned int result = tb_probe_read();
+    return zaf_report_start(colors[result], false, intervals, result == 1 ? 3 : 1);
 }
 
 /* Shared by the automatic toggle indication and status report. */

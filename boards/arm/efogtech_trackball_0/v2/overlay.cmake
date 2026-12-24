@@ -2,6 +2,7 @@
 get_filename_component(tb_root "${ZEPHYR_BASE}/.." ABSOLUTE)
 set(tb_out "${CMAKE_BINARY_DIR}/trackball_v2")
 set(tb_sources
+    zmk/app/src/activity.c
     zmk-esb-endpoint/src/esb/esb_endpoint.c
     zmk-ble-shell/src/behaviors/behavior_ble_shell_adv.c
     zmk/app/src/physical_layouts.c
